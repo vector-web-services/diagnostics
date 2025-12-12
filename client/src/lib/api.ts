@@ -136,6 +136,88 @@ export const api = {
     });
     return handleResponse<{ consultations: Consultation[] }>(response);
   },
+
+  // Admin APIs
+  async getAdminStats() {
+    const response = await fetch(`${API_BASE}/admin/stats`, {
+      credentials: "include",
+    });
+    return handleResponse<{ stats: AdminStats }>(response);
+  },
+
+  async getAdminUsers() {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: User[] }>(response);
+  },
+
+  async getAdminParents() {
+    const response = await fetch(`${API_BASE}/admin/parents`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: ParentWithUser[] }>(response);
+  },
+
+  async getAdminChildren() {
+    const response = await fetch(`${API_BASE}/admin/children`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: Child[] }>(response);
+  },
+
+  async getAdminSpecialists() {
+    const response = await fetch(`${API_BASE}/admin/specialists`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: User[] }>(response);
+  },
+
+  async getAdminDocuments() {
+    const response = await fetch(`${API_BASE}/admin/documents`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: Document[] }>(response);
+  },
+
+  async getAdminLabTests() {
+    const response = await fetch(`${API_BASE}/admin/lab-tests`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: LabTest[] }>(response);
+  },
+
+  async getAdminConsultations() {
+    const response = await fetch(`${API_BASE}/admin/consultations`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: Consultation[] }>(response);
+  },
+
+  async getAdminAssignments() {
+    const response = await fetch(`${API_BASE}/admin/assignments`, {
+      credentials: "include",
+    });
+    return handleResponse<{ data: SpecialistAssignment[] }>(response);
+  },
+
+  async createAssignment(data: { childId: number; specialistId: number }) {
+    const response = await fetch(`${API_BASE}/admin/assignments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ assignment: SpecialistAssignment }>(response);
+  },
+
+  async deleteAssignment(id: number) {
+    const response = await fetch(`${API_BASE}/admin/assignments/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    return handleResponse<{ message: string }>(response);
+  },
 };
 
 export interface User {
@@ -235,4 +317,26 @@ export interface Consultation {
   consultationType?: string | null;
   status?: string | null;
   notes?: string | null;
+}
+
+export interface AdminStats {
+  totalParents: number;
+  totalChildren: number;
+  totalSpecialists: number;
+  totalDocuments: number;
+  totalLabTests: number;
+  pendingDocuments: number;
+}
+
+export interface ParentWithUser {
+  parent: Parent;
+  user: User;
+}
+
+export interface SpecialistAssignment {
+  id: number;
+  childId: number;
+  specialistId: number;
+  assignedAt: string;
+  isActive: boolean;
 }
