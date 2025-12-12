@@ -12,15 +12,16 @@ import generatedImage from '@assets/generated_images/soft_abstract_calming_blue_
 
 export default function Login() {
   const { login, loginError, isLoggingIn } = useAuth();
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   
-  const [parentEmail, setParentEmail] = useState('parent@asd.pl');
-  const [parentPassword, setParentPassword] = useState('password123');
+  const [parentEmail, setParentEmail] = useState('');
+  const [parentPassword, setParentPassword] = useState('');
   
-  const [specialistEmail, setSpecialistEmail] = useState('specialist@asd.pl');
-  const [specialistPassword, setSpecialistPassword] = useState('password123');
+  const [specialistEmail, setSpecialistEmail] = useState('');
+  const [specialistPassword, setSpecialistPassword] = useState('');
   
-  const [adminEmail, setAdminEmail] = useState('admin@asd.pl');
-  const [adminPassword, setAdminPassword] = useState('password123');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
 
   const handleLogin = (email: string, password: string) => {
     login({ email, password });
@@ -65,10 +66,9 @@ export default function Login() {
             )}
             
             <Tabs defaultValue="parent" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-6">
+              <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger value="parent">Rodzic</TabsTrigger>
                 <TabsTrigger value="specialist">Specjalista</TabsTrigger>
-                <TabsTrigger value="admin">Admin</TabsTrigger>
               </TabsList>
               
               <TabsContent value="parent">
@@ -139,7 +139,10 @@ export default function Login() {
                 </form>
               </TabsContent>
 
-              <TabsContent value="admin">
+            </Tabs>
+
+            {showAdminLogin && (
+              <div className="mt-6 pt-4 border-t border-muted">
                 <form onSubmit={(e) => { e.preventDefault(); handleLogin(adminEmail, adminPassword); }} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-admin">Email</Label>
@@ -168,11 +171,11 @@ export default function Login() {
                     disabled={isLoggingIn}
                     data-testid="btn-login-admin"
                   >
-                     {isLoggingIn ? "Logowanie..." : "Zaloguj jako Admin"}
+                     {isLoggingIn ? "Logowanie..." : "Zaloguj"}
                   </Button>
                 </form>
-              </TabsContent>
-            </Tabs>
+              </div>
+            )}
           </CardContent>
           <CardFooter className="flex justify-center border-t p-4 bg-muted/30">
             <p className="text-xs text-muted-foreground">
@@ -180,6 +183,16 @@ export default function Login() {
             </p>
           </CardFooter>
         </Card>
+
+        <div className="mt-8 text-center">
+          <button 
+            onClick={() => setShowAdminLogin(!showAdminLogin)}
+            className="text-[10px] text-muted-foreground/40 hover:text-muted-foreground/60 transition-colors"
+            data-testid="link-admin-login"
+          >
+            {showAdminLogin ? '×' : '•'}
+          </button>
+        </div>
       </motion.div>
     </div>
   );
