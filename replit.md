@@ -1,0 +1,100 @@
+# ASD Diagnostics Portal
+
+## Overview
+
+A medical diagnostics portal for autism spectrum disorder (ASD) treatment management. The platform connects parents, medical specialists, and administrators through role-based dashboards. Parents can manage their children's medical records, lab tests, and communicate with specialists. Specialists review cases and order tests. Administrators oversee the entire system.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **Styling**: Tailwind CSS v4 with CSS variables for theming
+- **Build Tool**: Vite
+
+The frontend follows a page-based structure with role-specific dashboards:
+- `/dashboard` - Parent portal for managing children's medical records
+- `/specialist` - Specialist portal for reviewing assigned cases
+- `/admin` - Administrative oversight dashboard
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Authentication**: Passport.js with local strategy (email/password)
+- **Session Management**: express-session with cookie-based sessions
+- **File Uploads**: Multer for document handling
+- **API Pattern**: RESTful endpoints under `/api/` prefix
+
+Key backend modules:
+- `server/auth.ts` - Passport authentication setup
+- `server/routes.ts` - API route definitions
+- `server/storage.ts` - Database access layer
+- `server/middleware.ts` - Auth guards (`requireAuth`, `requireRole`)
+
+### Database Schema
+PostgreSQL database with Drizzle ORM. Core tables:
+- `users` - All user accounts with role field (parent/specialist/concierge/admin)
+- `parents` - Extended parent profile information
+- `children` - Patient records linked to parents
+- `documents` - Medical document uploads
+- `labTests` - Lab test orders and results
+- `labTestCatalog` - Available lab test types
+- `messages` - Communication between users
+- `timeline` - Activity log entries
+- `consultations` - Scheduled appointments
+- `specialistAssignments` - Links specialists to patients
+
+### Authentication Flow
+1. User submits credentials to `/api/auth/login`
+2. Passport validates against bcrypt-hashed password
+3. Session created with 24-hour cookie expiration
+4. Role-based redirects: parents → `/dashboard`, specialists → `/specialist`, admins → `/admin`
+5. Protected routes use `requireAuth` and `requireRole` middleware
+
+### File Structure
+```
+client/src/          # React frontend
+  components/ui/     # shadcn/ui components
+  pages/             # Route components
+  hooks/             # Custom React hooks
+  lib/               # API client, utilities
+server/              # Express backend
+shared/              # Shared types and schema
+migrations/          # Drizzle database migrations
+```
+
+## External Dependencies
+
+### Database
+- **PostgreSQL** - Primary data store via `DATABASE_URL` environment variable
+- **Drizzle ORM** - Type-safe database queries and migrations
+
+### Authentication
+- **Passport.js** - Authentication middleware
+- **bcrypt** - Password hashing
+
+### UI Framework
+- **Radix UI** - Accessible component primitives
+- **Tailwind CSS** - Utility-first styling
+- **Lucide React** - Icon library
+- **Framer Motion** - Animations (used in login page)
+
+### Data Fetching
+- **TanStack React Query** - Server state management with caching
+
+### Date Handling
+- **date-fns** - Date formatting and manipulation with Polish locale support
+
+### Build and Development
+- **Vite** - Frontend build tool with HMR
+- **esbuild** - Server bundling for production
+- **tsx** - TypeScript execution for development
+
+### Environment Variables Required
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Session encryption key (has default for development)

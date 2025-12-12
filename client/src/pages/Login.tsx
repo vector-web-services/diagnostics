@@ -1,29 +1,33 @@
 import { useState } from 'react';
-import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import generatedImage from '@assets/generated_images/soft_abstract_calming_blue_and_teal_gradient_background.png';
 
 export default function Login() {
-  const [_, setLocation] = useLocation();
-  const [isLoading, setIsLoading] = useState(false);
+  const { login, loginError, isLoggingIn } = useAuth();
+  
+  const [parentEmail, setParentEmail] = useState('parent@asd.pl');
+  const [parentPassword, setParentPassword] = useState('password123');
+  
+  const [specialistEmail, setSpecialistEmail] = useState('specialist@asd.pl');
+  const [specialistPassword, setSpecialistPassword] = useState('password123');
+  
+  const [adminEmail, setAdminEmail] = useState('admin@asd.pl');
+  const [adminPassword, setAdminPassword] = useState('password123');
 
-  const handleLogin = (role: string) => {
-    setIsLoading(true);
-    setTimeout(() => {
-      if (role === 'parent') setLocation('/dashboard');
-      else if (role === 'specialist') setLocation('/specialist');
-      else if (role === 'admin') setLocation('/admin');
-    }, 800);
+  const handleLogin = (email: string, password: string) => {
+    login({ email, password });
   };
 
   return (
     <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-background">
-      {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <img 
           src={generatedImage} 
@@ -53,6 +57,13 @@ export default function Login() {
             <CardDescription>Zaloguj się, aby uzyskać dostęp do panelu</CardDescription>
           </CardHeader>
           <CardContent>
+            {loginError && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{loginError}</AlertDescription>
+              </Alert>
+            )}
+            
             <Tabs defaultValue="parent" className="w-full">
               <TabsList className="grid w-full grid-cols-3 mb-6">
                 <TabsTrigger value="parent">Rodzic</TabsTrigger>
@@ -61,66 +72,105 @@ export default function Login() {
               </TabsList>
               
               <TabsContent value="parent">
-                <div className="space-y-4">
+                <form onSubmit={(e) => { e.preventDefault(); handleLogin(parentEmail, parentPassword); }} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-parent">Email</Label>
-                    <Input id="email-parent" placeholder="rodzic@example.com" defaultValue="sarah.miller@example.com" />
+                    <Input 
+                      id="email-parent" 
+                      type="email"
+                      placeholder="rodzic@example.com" 
+                      value={parentEmail}
+                      onChange={(e) => setParentEmail(e.target.value)}
+                      data-testid="input-email-parent"
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="password-parent">Hasło</Label>
-                    <Input id="password-parent" type="password" />
+                    <Input 
+                      id="password-parent" 
+                      type="password" 
+                      value={parentPassword}
+                      onChange={(e) => setParentPassword(e.target.value)}
+                      data-testid="input-password-parent"
+                    />
                   </div>
                   <Button 
+                    type="submit"
                     className="w-full" 
-                    onClick={() => handleLogin('parent')}
-                    disabled={isLoading}
+                    disabled={isLoggingIn}
                     data-testid="btn-login-parent"
                   >
-                    {isLoading ? "Logowanie..." : "Zaloguj jako Rodzic"}
+                    {isLoggingIn ? "Logowanie..." : "Zaloguj jako Rodzic"}
                   </Button>
-                </div>
+                </form>
               </TabsContent>
               
               <TabsContent value="specialist">
-                <div className="space-y-4">
+                <form onSubmit={(e) => { e.preventDefault(); handleLogin(specialistEmail, specialistPassword); }} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-spec">Email</Label>
-                    <Input id="email-spec" placeholder="dr.nazwisko@klinika.com" defaultValue="dr.chen@clinic.com" />
+                    <Input 
+                      id="email-spec" 
+                      type="email"
+                      placeholder="dr.nazwisko@klinika.com" 
+                      value={specialistEmail}
+                      onChange={(e) => setSpecialistEmail(e.target.value)}
+                      data-testid="input-email-specialist"
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="password-spec">Hasło</Label>
-                    <Input id="password-spec" type="password" />
+                    <Input 
+                      id="password-spec" 
+                      type="password" 
+                      value={specialistPassword}
+                      onChange={(e) => setSpecialistPassword(e.target.value)}
+                      data-testid="input-password-specialist"
+                    />
                   </div>
                   <Button 
+                    type="submit"
                     className="w-full" 
-                    onClick={() => handleLogin('specialist')}
-                    disabled={isLoading}
+                    disabled={isLoggingIn}
                     data-testid="btn-login-specialist"
                   >
-                     {isLoading ? "Logowanie..." : "Zaloguj jako Specjalista"}
+                     {isLoggingIn ? "Logowanie..." : "Zaloguj jako Specjalista"}
                   </Button>
-                </div>
+                </form>
               </TabsContent>
 
               <TabsContent value="admin">
-                <div className="space-y-4">
+                <form onSubmit={(e) => { e.preventDefault(); handleLogin(adminEmail, adminPassword); }} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-admin">Email</Label>
-                    <Input id="email-admin" placeholder="admin@portal.com" defaultValue="admin@portal.com" />
+                    <Input 
+                      id="email-admin" 
+                      type="email"
+                      placeholder="admin@portal.com" 
+                      value={adminEmail}
+                      onChange={(e) => setAdminEmail(e.target.value)}
+                      data-testid="input-email-admin"
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="password-admin">Hasło</Label>
-                    <Input id="password-admin" type="password" />
+                    <Input 
+                      id="password-admin" 
+                      type="password" 
+                      value={adminPassword}
+                      onChange={(e) => setAdminPassword(e.target.value)}
+                      data-testid="input-password-admin"
+                    />
                   </div>
                   <Button 
+                    type="submit"
                     className="w-full" 
-                    onClick={() => handleLogin('admin')}
-                    disabled={isLoading}
+                    disabled={isLoggingIn}
                     data-testid="btn-login-admin"
                   >
-                     {isLoading ? "Logowanie..." : "Zaloguj jako Admin"}
+                     {isLoggingIn ? "Logowanie..." : "Zaloguj jako Admin"}
                   </Button>
-                </div>
+                </form>
               </TabsContent>
             </Tabs>
           </CardContent>
