@@ -1,38 +1,262 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  type User, 
+  type InsertUser,
+  type Parent,
+  type InsertParent,
+  type Child,
+  type InsertChild,
+  type Document,
+  type InsertDocument,
+  type LabTest,
+  type InsertLabTest,
+  type LabTestCatalog,
+  type InsertLabTestCatalog,
+  type Message,
+  type InsertMessage,
+  type Timeline,
+  type InsertTimeline,
+  type Consultation,
+  type InsertConsultation,
+  type SpecialistAssignment,
+  type InsertSpecialistAssignment,
+  users,
+  parents,
+  children,
+  documents,
+  labTests,
+  labTestCatalog,
+  messages,
+  timeline,
+  consultations,
+  specialistAssignments,
+  consultationAllowance
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  // User methods
+  getUser(id: number): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // Parent methods
+  getParentByUserId(userId: number): Promise<Parent | undefined>;
+  createParent(parent: InsertParent): Promise<Parent>;
+  updateParent(id: number, data: Partial<InsertParent>): Promise<Parent | undefined>;
+  
+  // Children methods
+  getChildrenByParentId(parentId: number): Promise<Child[]>;
+  getChild(id: number): Promise<Child | undefined>;
+  createChild(child: InsertChild): Promise<Child>;
+  updateChild(id: number, data: Partial<InsertChild>): Promise<Child | undefined>;
+  
+  // Document methods
+  getDocumentsByChildId(childId: number): Promise<Document[]>;
+  getDocument(id: number): Promise<Document | undefined>;
+  createDocument(document: InsertDocument): Promise<Document>;
+  updateDocument(id: number, data: Partial<InsertDocument>): Promise<Document | undefined>;
+  deleteDocument(id: number): Promise<boolean>;
+  
+  // Lab test methods
+  getLabTestsByChildId(childId: number): Promise<LabTest[]>;
+  createLabTest(labTest: InsertLabTest): Promise<LabTest>;
+  updateLabTest(id: number, data: Partial<InsertLabTest>): Promise<LabTest | undefined>;
+  
+  // Lab catalog methods
+  getActiveCatalogTests(): Promise<LabTestCatalog[]>;
+  createCatalogTest(test: InsertLabTestCatalog): Promise<LabTestCatalog>;
+  
+  // Messages methods
+  getMessagesByChildId(childId: number): Promise<Message[]>;
+  getConversation(senderId: number, recipientId: number, childId?: number): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  markMessageAsRead(id: number): Promise<void>;
+  
+  // Timeline methods
+  getTimelineByChildId(childId: number): Promise<Timeline[]>;
+  createTimelineEntry(entry: InsertTimeline): Promise<Timeline>;
+  
+  // Consultation methods
+  getConsultationsByChildId(childId: number): Promise<Consultation[]>;
+  createConsultation(consultation: InsertConsultation): Promise<Consultation>;
+  
+  // Specialist assignments
+  getAssignmentsByChildId(childId: number): Promise<SpecialistAssignment[]>;
+  getAssignmentsBySpecialistId(specialistId: number): Promise<SpecialistAssignment[]>;
+  createAssignment(assignment: InsertSpecialistAssignment): Promise<SpecialistAssignment>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  // User methods
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  // Parent methods
+  async getParentByUserId(userId: number): Promise<Parent | undefined> {
+    const [parent] = await db.select().from(parents).where(eq(parents.userId, userId));
+    return parent || undefined;
+  }
+
+  async createParent(insertParent: InsertParent): Promise<Parent> {
+    const [parent] = await db.insert(parents).values(insertParent).returning();
+    return parent;
+  }
+
+  async updateParent(id: number, data: Partial<InsertParent>): Promise<Parent | undefined> {
+    const [parent] = await db.update(parents).set(data).where(eq(parents.id, id)).returning();
+    return parent || undefined;
+  }
+
+  // Children methods
+  async getChildrenByParentId(parentId: number): Promise<Child[]> {
+    return await db.select().from(children).where(eq(children.parentId, parentId));
+  }
+
+  async getChild(id: number): Promise<Child | undefined> {
+    const [child] = await db.select().from(children).where(eq(children.id, id));
+    return child || undefined;
+  }
+
+  async createChild(insertChild: InsertChild): Promise<Child> {
+    const [child] = await db.insert(children).values(insertChild).returning();
+    return child;
+  }
+
+  async updateChild(id: number, data: Partial<InsertChild>): Promise<Child | undefined> {
+    const [child] = await db.update(children).set(data).where(eq(children.id, id)).returning();
+    return child || undefined;
+  }
+
+  // Document methods
+  async getDocumentsByChildId(childId: number): Promise<Document[]> {
+    return await db.select().from(documents).where(eq(documents.childId, childId)).orderBy(desc(documents.createdAt));
+  }
+
+  async getDocument(id: number): Promise<Document | undefined> {
+    const [document] = await db.select().from(documents).where(eq(documents.id, id));
+    return document || undefined;
+  }
+
+  async createDocument(insertDocument: InsertDocument): Promise<Document> {
+    const [document] = await db.insert(documents).values(insertDocument).returning();
+    return document;
+  }
+
+  async updateDocument(id: number, data: Partial<InsertDocument>): Promise<Document | undefined> {
+    const [document] = await db.update(documents).set(data).where(eq(documents.id, id)).returning();
+    return document || undefined;
+  }
+
+  async deleteDocument(id: number): Promise<boolean> {
+    const result = await db.delete(documents).where(eq(documents.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  // Lab test methods
+  async getLabTestsByChildId(childId: number): Promise<LabTest[]> {
+    return await db.select().from(labTests).where(eq(labTests.childId, childId)).orderBy(desc(labTests.orderedAt));
+  }
+
+  async createLabTest(insertLabTest: InsertLabTest): Promise<LabTest> {
+    const [labTest] = await db.insert(labTests).values(insertLabTest).returning();
+    return labTest;
+  }
+
+  async updateLabTest(id: number, data: Partial<InsertLabTest>): Promise<LabTest | undefined> {
+    const [labTest] = await db.update(labTests).set(data).where(eq(labTests.id, id)).returning();
+    return labTest || undefined;
+  }
+
+  // Lab catalog methods
+  async getActiveCatalogTests(): Promise<LabTestCatalog[]> {
+    return await db.select().from(labTestCatalog).where(eq(labTestCatalog.isActive, true));
+  }
+
+  async createCatalogTest(insertTest: InsertLabTestCatalog): Promise<LabTestCatalog> {
+    const [test] = await db.insert(labTestCatalog).values(insertTest).returning();
+    return test;
+  }
+
+  // Messages methods
+  async getMessagesByChildId(childId: number): Promise<Message[]> {
+    return await db.select().from(messages).where(eq(messages.childId, childId)).orderBy(desc(messages.createdAt));
+  }
+
+  async getConversation(senderId: number, recipientId: number, childId?: number): Promise<Message[]> {
+    const conditions = [
+      and(eq(messages.senderId, senderId), eq(messages.recipientId, recipientId)),
+      and(eq(messages.senderId, recipientId), eq(messages.recipientId, senderId))
+    ];
+    
+    let query = db.select().from(messages);
+    if (childId) {
+      query = query.where(and(eq(messages.childId, childId)));
+    }
+    
+    return await query.orderBy(messages.createdAt);
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const [message] = await db.insert(messages).values(insertMessage).returning();
+    return message;
+  }
+
+  async markMessageAsRead(id: number): Promise<void> {
+    await db.update(messages).set({ isRead: true, readAt: new Date() }).where(eq(messages.id, id));
+  }
+
+  // Timeline methods
+  async getTimelineByChildId(childId: number): Promise<Timeline[]> {
+    return await db.select().from(timeline).where(eq(timeline.childId, childId)).orderBy(desc(timeline.createdAt));
+  }
+
+  async createTimelineEntry(insertEntry: InsertTimeline): Promise<Timeline> {
+    const [entry] = await db.insert(timeline).values(insertEntry).returning();
+    return entry;
+  }
+
+  // Consultation methods
+  async getConsultationsByChildId(childId: number): Promise<Consultation[]> {
+    return await db.select().from(consultations).where(eq(consultations.childId, childId)).orderBy(consultations.consultationDate);
+  }
+
+  async createConsultation(insertConsultation: InsertConsultation): Promise<Consultation> {
+    const [consultation] = await db.insert(consultations).values(insertConsultation).returning();
+    return consultation;
+  }
+
+  // Specialist assignment methods
+  async getAssignmentsByChildId(childId: number): Promise<SpecialistAssignment[]> {
+    return await db.select().from(specialistAssignments).where(and(
+      eq(specialistAssignments.childId, childId),
+      eq(specialistAssignments.isActive, true)
+    ));
+  }
+
+  async getAssignmentsBySpecialistId(specialistId: number): Promise<SpecialistAssignment[]> {
+    return await db.select().from(specialistAssignments).where(and(
+      eq(specialistAssignments.specialistId, specialistId),
+      eq(specialistAssignments.isActive, true)
+    ));
+  }
+
+  async createAssignment(insertAssignment: InsertSpecialistAssignment): Promise<SpecialistAssignment> {
+    const [assignment] = await db.insert(specialistAssignments).values(insertAssignment).returning();
+    return assignment;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
