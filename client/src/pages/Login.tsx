@@ -222,13 +222,13 @@ export default function Login() {
           </CardFooter>
         </Card>
 
-        <div className="mt-8 text-center">
+        <div className="mt-12 text-center">
           <button 
             onClick={() => setShowAdminLogin(!showAdminLogin)}
-            className="text-[10px] text-muted-foreground/40 hover:text-muted-foreground/60 transition-colors"
+            className="text-xs text-muted-foreground/30 hover:text-muted-foreground/50 transition-colors px-4 py-2"
             data-testid="link-admin-login"
           >
-            {showAdminLogin ? '×' : '•'}
+            {showAdminLogin ? 'Zamknij' : 'Panel administracyjny'}
           </button>
         </div>
       </motion.div>
