@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 import { 
   FileText, 
   FlaskConical, 
@@ -14,11 +15,11 @@ import {
   Send,
   Plus,
   LogOut,
-  Loader2
+  Loader2,
+  Users
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -70,9 +71,22 @@ function LoadingState() {
 }
 
 export default function ParentDashboard() {
+  const [location] = useLocation();
   const { user, isLoading: authLoading, isAuthenticated } = useRequireAuth();
   const { logout, isLoggingOut } = useAuth();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
+
+  const getCurrentSection = () => {
+    if (location === '/dashboard' || location === '/dashboard/') return 'overview';
+    if (location.startsWith('/dashboard/profile')) return 'profile';
+    if (location.startsWith('/dashboard/documents')) return 'documents';
+    if (location.startsWith('/dashboard/labs')) return 'labs';
+    if (location.startsWith('/dashboard/messages')) return 'messages';
+    if (location.startsWith('/dashboard/schedule')) return 'schedule';
+    return 'overview';
+  };
+
+  const currentSection = getCurrentSection();
 
   const { data: childrenData, isLoading: childrenLoading, error: childrenError } = useQuery({
     queryKey: ['children'],
@@ -138,7 +152,7 @@ export default function ParentDashboard() {
 
   if (children.length === 0 || !activeChild) {
     return (
-      <Layout user={user} onLogout={logout}>
+      <Layout currentRole="parent">
         <div className="flex items-center justify-center min-h-[50vh]">
           <Card className="max-w-md">
             <CardHeader>
@@ -252,23 +266,8 @@ export default function ParentDashboard() {
               </CardContent>
             </Card>
 
-            <Tabs defaultValue="documents" className="space-y-6">
-              <TabsList className="bg-card border p-1 h-auto grid grid-cols-2 md:grid-cols-4 gap-1 w-full md:w-auto">
-                <TabsTrigger value="documents" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-                  <FileText className="h-4 w-4" /> Dokumenty
-                </TabsTrigger>
-                <TabsTrigger value="labs" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-                  <FlaskConical className="h-4 w-4" /> Badania
-                </TabsTrigger>
-                <TabsTrigger value="timeline" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-                  <Clock className="h-4 w-4" /> Oś Czasu
-                </TabsTrigger>
-                <TabsTrigger value="messages" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-                  <MessageSquare className="h-4 w-4" /> Wiadomości
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="documents" className="space-y-4">
+            {currentSection === 'documents' && (
+              <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <h3 className="text-lg font-semibold">Dokumentacja Medyczna i Raporty</h3>
                   <Button variant="outline" className="gap-2 border-dashed">
@@ -342,9 +341,11 @@ export default function ParentDashboard() {
                     </button>
                   </div>
                 )}
-              </TabsContent>
+              </div>
+            )}
 
-              <TabsContent value="labs" className="space-y-4">
+            {currentSection === 'labs' && (
+              <div className="space-y-4">
                 <h3 className="text-lg font-semibold">Zlecone Badania</h3>
                 {labTestsLoading ? (
                   <Card>
@@ -405,10 +406,11 @@ export default function ParentDashboard() {
                     ))}
                   </div>
                 )}
-              </TabsContent>
+              </div>
+            )}
 
-              <TabsContent value="timeline">
-                <Card>
+            {currentSection === 'overview' && (
+              <Card>
                   <CardHeader>
                     <CardTitle>Oś Czasu Opieki</CardTitle>
                     <CardDescription>Ostatnia aktywność i kamienie milowe</CardDescription>
@@ -447,9 +449,10 @@ export default function ParentDashboard() {
                     )}
                   </CardContent>
                 </Card>
-              </TabsContent>
-              
-              <TabsContent value="messages" className="h-[500px] flex flex-col">
+            )}
+
+            {currentSection === 'messages' && (
+              <div className="h-[500px] flex flex-col">
                 <Card className="flex-1 flex flex-col h-full overflow-hidden">
                   <div className="border-b p-4 flex items-center justify-between bg-muted/30">
                     <div className="flex items-center gap-3">
@@ -516,8 +519,61 @@ export default function ParentDashboard() {
                     </div>
                   </div>
                 </Card>
-              </TabsContent>
-            </Tabs>
+              </div>
+            )}
+
+            {currentSection === 'profile' && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Profil Dziecka</CardTitle>
+                  <CardDescription>Szczegółowe informacje o {activeChild.firstName}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="flex items-center gap-6">
+                    <Avatar className="h-24 w-24">
+                      <AvatarImage src={activeChild.avatar || undefined} />
+                      <AvatarFallback className="text-2xl">{activeChild.firstName[0]}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="text-2xl font-bold">{activeChild.firstName} {activeChild.lastName}</h3>
+                      <p className="text-muted-foreground">{activeChild.gender || 'Nie podano płci'}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Data urodzenia</h4>
+                      <p className="font-medium">
+                        {activeChild.dateOfBirth 
+                          ? format(new Date(activeChild.dateOfBirth), 'd MMMM yyyy', { locale: pl })
+                          : 'Nie podano'}
+                      </p>
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Diagnoza</h4>
+                      <p className="font-medium">{activeChild.diagnosis || 'Brak diagnozy'}</p>
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Etap leczenia</h4>
+                      <Badge variant="outline">{translateCategory(activeChild.stage)}</Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {currentSection === 'schedule' && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Konsultacje</CardTitle>
+                  <CardDescription>Zaplanowane i przeszłe wizyty</CardDescription>
+                </CardHeader>
+                <CardContent className="p-8 text-center text-muted-foreground">
+                  <CalendarIcon className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Brak zaplanowanych konsultacji</p>
+                  <Button className="mt-4">Umów konsultację</Button>
+                </CardContent>
+              </Card>
+            )}
           </>
         ) : (
           <Card>
