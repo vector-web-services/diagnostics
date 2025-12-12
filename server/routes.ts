@@ -418,5 +418,210 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== LAB TEST ROUTES ====================
+  
+  // Get lab test catalog
+  app.get("/api/lab-tests/catalog", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const catalog = await storage.getActiveCatalogTests();
+      res.json({ catalog });
+    } catch (error) {
+      console.error("Get lab catalog error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania katalogu" });
+    }
+  });
+
+  // Get lab tests for a child
+  app.get("/api/children/:childId/lab-tests", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const labTests = await storage.getLabTestsByChildId(childId);
+      res.json({ labTests });
+    } catch (error) {
+      console.error("Get lab tests error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania testów laboratoryjnych" });
+    }
+  });
+
+  // Create lab test order
+  app.post("/api/lab-tests", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { childId } = req.body;
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, parseInt(childId))) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const labTest = await storage.createLabTest({
+        ...req.body,
+        orderedBy: user.id,
+      });
+
+      res.status(201).json({ labTest });
+    } catch (error) {
+      console.error("Create lab test error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia testu" });
+    }
+  });
+
+  // Update lab test
+  app.put("/api/lab-tests/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const testId = parseInt(req.params.id);
+      const test = await storage.getLabTestsByChildId(0);
+      
+      const labTest = await storage.updateLabTest(testId, req.body);
+      res.json({ labTest });
+    } catch (error) {
+      console.error("Update lab test error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji testu" });
+    }
+  });
+
+  // ==================== MESSAGING ROUTES ====================
+  
+  // Get messages for a child
+  app.get("/api/children/:childId/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const messages = await storage.getMessagesByChildId(childId);
+      res.json({ messages });
+    } catch (error) {
+      console.error("Get messages error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania wiadomości" });
+    }
+  });
+
+  // Create message
+  app.post("/api/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { childId } = req.body;
+      const user = req.user as Express.User;
+
+      if (childId && !await hasChildAccess(user, parseInt(childId))) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const message = await storage.createMessage({
+        ...req.body,
+        senderId: user.id,
+      });
+
+      res.status(201).json({ message });
+    } catch (error) {
+      console.error("Create message error:", error);
+      res.status(500).json({ message: "Błąd podczas wysyłania wiadomości" });
+    }
+  });
+
+  // Mark message as read
+  app.put("/api/messages/:id/read", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      await storage.markMessageAsRead(messageId);
+      res.json({ message: "Oznaczono jako przeczytane" });
+    } catch (error) {
+      console.error("Mark message as read error:", error);
+      res.status(500).json({ message: "Błąd podczas oznaczania wiadomości" });
+    }
+  });
+
+  // ==================== TIMELINE ROUTES ====================
+  
+  // Get timeline for a child
+  app.get("/api/children/:childId/timeline", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const timeline = await storage.getTimelineByChildId(childId);
+      res.json({ timeline });
+    } catch (error) {
+      console.error("Get timeline error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania historii" });
+    }
+  });
+
+  // Create timeline entry
+  app.post("/api/timeline", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { childId } = req.body;
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, parseInt(childId))) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const entry = await storage.createTimelineEntry({
+        ...req.body,
+        updatedBy: user.id,
+      });
+
+      res.status(201).json({ entry });
+    } catch (error) {
+      console.error("Create timeline entry error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia wpisu" });
+    }
+  });
+
+  // ==================== CONSULTATION ROUTES ====================
+  
+  // Get consultations for a child
+  app.get("/api/children/:childId/consultations", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const consultations = await storage.getConsultationsByChildId(childId);
+      res.json({ consultations });
+    } catch (error) {
+      console.error("Get consultations error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania konsultacji" });
+    }
+  });
+
+  // Create consultation
+  app.post("/api/consultations", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { childId } = req.body;
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, parseInt(childId))) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const consultation = await storage.createConsultation({
+        ...req.body,
+        scheduledBy: user.id,
+      });
+
+      res.status(201).json({ consultation });
+    } catch (error) {
+      console.error("Create consultation error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia konsultacji" });
+    }
+  });
+
   return httpServer;
 }
