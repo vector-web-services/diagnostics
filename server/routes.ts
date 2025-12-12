@@ -2,10 +2,13 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import passport from "passport";
 import bcrypt from "bcrypt";
+import fs from "fs";
+import path from "path";
 import { storage } from "./storage";
 import { requireAuth, requireRole } from "./middleware";
 import { insertUserSchema, insertParentSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import { upload, UPLOADS_PATH } from "./upload";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -253,6 +256,165 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Update child error:", error);
       res.status(500).json({ message: "Błąd podczas aktualizacji dziecka" });
+    }
+  });
+
+  // ==================== DOCUMENT ROUTES ====================
+  
+  // Helper function to check child access
+  async function hasChildAccess(user: Express.User, childId: number): Promise<boolean> {
+    if (user.role === "admin" || user.role === "concierge") {
+      return true;
+    }
+    
+    if (user.role === "parent") {
+      const parent = await storage.getParentByUserId(user.id);
+      const child = await storage.getChild(childId);
+      return parent !== undefined && child !== undefined && child.parentId === parent.id;
+    }
+    
+    if (user.role === "specialist") {
+      const assignments = await storage.getAssignmentsByChildId(childId);
+      return assignments.some(a => a.specialistId === user.id);
+    }
+    
+    return false;
+  }
+
+  // Get documents for a child
+  app.get("/api/children/:childId/documents", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const documents = await storage.getDocumentsByChildId(childId);
+      res.json({ documents });
+    } catch (error) {
+      console.error("Get documents error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentów" });
+    }
+  });
+
+  // Upload document
+  app.post("/api/documents", requireAuth, upload.single("file"), async (req: Request, res: Response) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "Brak pliku" });
+      }
+
+      const { childId, category, description } = req.body;
+      const user = req.user as Express.User;
+
+      if (!childId) {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ message: "Brak ID dziecka" });
+      }
+
+      const childIdNum = parseInt(childId);
+      if (!await hasChildAccess(user, childIdNum)) {
+        fs.unlinkSync(req.file.path);
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const document = await storage.createDocument({
+        childId: childIdNum,
+        uploadedBy: user.id,
+        fileName: req.file.filename,
+        originalName: req.file.originalname,
+        fileType: req.file.mimetype,
+        fileSize: req.file.size,
+        category: category || "other",
+        description: description || null,
+      });
+
+      res.status(201).json({ document });
+    } catch (error) {
+      console.error("Upload document error:", error);
+      if (req.file) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ message: "Błąd podczas przesyłania dokumentu" });
+    }
+  });
+
+  // Download document
+  app.get("/api/documents/:id/download", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Dokument nie znaleziony" });
+      }
+
+      const user = req.user as Express.User;
+      if (!await hasChildAccess(user, document.childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const filePath = path.join(UPLOADS_PATH, document.fileName);
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Plik nie znaleziony" });
+      }
+
+      res.download(filePath, document.originalName);
+    } catch (error) {
+      console.error("Download document error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentu" });
+    }
+  });
+
+  // Get document metadata
+  app.get("/api/documents/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Dokument nie znaleziony" });
+      }
+
+      const user = req.user as Express.User;
+      if (!await hasChildAccess(user, document.childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      res.json({ document });
+    } catch (error) {
+      console.error("Get document error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentu" });
+    }
+  });
+
+  // Delete document
+  app.delete("/api/documents/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Dokument nie znaleziony" });
+      }
+
+      const user = req.user as Express.User;
+      if (!await hasChildAccess(user, document.childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const filePath = path.join(UPLOADS_PATH, document.fileName);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+
+      await storage.deleteDocument(documentId);
+      res.json({ message: "Dokument usunięty" });
+    } catch (error) {
+      console.error("Delete document error:", error);
+      res.status(500).json({ message: "Błąd podczas usuwania dokumentu" });
     }
   });
 
