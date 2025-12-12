@@ -1,0 +1,618 @@
+ Diagnostics Portal - Complete Plugin Specification
+
+## Purpose
+A WordPress plugin for managing biomedical diagnostics for autism treatment. It connects parents, medical specialists, and administrators through a unified portal system with integrated payments via WooCommerce.
+
+---
+
+## ARCHITECTURE OVERVIEW
+
+### Technology Stack
+- **Backend:** PHP 8.0+ (WordPress Plugin)
+- **Database:** MySQL (WordPress native + 11 custom tables)
+- **Frontend:** HTML/CSS/JavaScript (jQuery)
+- **Payments:** WooCommerce integration
+- **Email:** WordPress wp_mail() with SMTP plugin support
+
+### Core Design Patterns
+- Singleton pattern for main plugin class
+- Static class methods for all modules
+- WordPress hooks system (actions/filters)
+- AJAX for all dynamic operations
+- Nonce-based security for all forms
+
+---
+
+## USER ROLES & PERMISSIONS
+
+### 1. Parent (diag_parent)
+**Capabilities:**
+- `diag_access_parent_dashboard` - View parent dashboard
+- `upload_files` - Upload documents
+
+**Access granted by:**
+- WooCommerce purchase completion (automatic)
+- Manual grant by admin (portal_access_granted flag)
+
+### 2. Specialist (diag_specialist)
+**Capabilities:**
+- `diag_access_specialist_dashboard` - View specialist dashboard
+- `diag_view_assigned_cases` - See assigned patients
+- `diag_order_lab_tests` - Order lab tests for patients
+- `diag_schedule_consultations` - Book consultations
+- `diag_add_document_notes` - Add notes to documents
+- `diag_send_messages` - Send messages to parents
+- `upload_files`
+
+**Assignment:** Must be assigned to a child/case by Concierge or Admin
+
+### 3. Concierge (diag_concierge)
+**Capabilities:**
+- All Specialist capabilities PLUS:
+- `diag_full_access` - Access all cases without assignment
+- `diag_assign_specialists` - Assign specialists to cases
+- `diag_manage_lab_catalog` - Manage lab test catalog
+
+### 4. Administrator (WordPress admin)
+**Capabilities:**
+- All Concierge capabilities PLUS:
+- `diag_manage_settings` - Plugin settings
+- `diag_manage_email_templates` - Edit email templates
+- `diag_manage_users` - Create/manage portal users
+- `diag_add_consultation_credits` - Manually add credits
+
+---
+
+## DATABASE SCHEMA (11 Tables)
+
+### 1. diag_parents
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+user_id BIGINT NOT NULL (FK → wp_users.ID)
+phone VARCHAR(50)
+address_line_1 VARCHAR(255)
+address_line_2 VARCHAR(255)
+city VARCHAR(100)
+state VARCHAR(100)
+postal_code VARCHAR(20)
+country VARCHAR(100)
+emergency_contact VARCHAR(255)
+emergency_phone VARCHAR(50)
+preferred_contact_method VARCHAR(50) DEFAULT 'email'
+portal_access_granted TINYINT(1) DEFAULT 0
+package_purchased_date DATETIME
+order_id BIGINT (FK → WooCommerce order)
+notes TEXT
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 2. diag_children
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+parent_id BIGINT NOT NULL (FK → diag_parents.id)
+first_name VARCHAR(100) NOT NULL
+last_name VARCHAR(100) NOT NULL
+date_of_birth DATE
+gender VARCHAR(20)
+diagnosis TEXT
+diagnosis_date DATE
+medical_history TEXT
+allergies TEXT
+current_medications TEXT
+notes TEXT
+stage VARCHAR(50) DEFAULT 'initial'
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 3. diag_documents
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL (FK → diag_children.id)
+uploaded_by BIGINT NOT NULL (FK → wp_users.ID)
+file_name VARCHAR(255) NOT NULL (stored filename with hash)
+original_name VARCHAR(255) NOT NULL (original upload name)
+file_type VARCHAR(100)
+file_size BIGINT
+category VARCHAR(100) (medical_records, lab_results, prescriptions, etc.)
+description TEXT
+is_reviewed TINYINT(1) DEFAULT 0
+reviewed_by BIGINT (FK → wp_users.ID)
+reviewed_at DATETIME
+created_at DATETIME
+```
+
+### 4. diag_lab_tests
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL (FK → diag_children.id)
+catalog_id BIGINT (FK → diag_lab_test_catalog.id)
+test_name VARCHAR(255) NOT NULL
+test_code VARCHAR(100)
+laboratory VARCHAR(255)
+ordered_by BIGINT NOT NULL (FK → wp_users.ID)
+ordered_at DATETIME
+booking_date DATE
+booking_time TIME
+status VARCHAR(50) DEFAULT 'pending' (pending, booked, completed, cancelled)
+payment_status VARCHAR(50) DEFAULT 'pending' (pending, paid)
+results_file_id BIGINT (FK → diag_documents.id)
+notes TEXT
+price DECIMAL(10,2)
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 5. diag_lab_test_catalog
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+test_name VARCHAR(255) NOT NULL
+test_code VARCHAR(100)
+category VARCHAR(100)
+description TEXT
+price DECIMAL(10,2)
+woo_product_id BIGINT (FK → WooCommerce product for payment)
+laboratory VARCHAR(255)
+turnaround_days INT
+is_active TINYINT(1) DEFAULT 1
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 6. diag_consultations
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL (FK → diag_children.id)
+specialist_id BIGINT NOT NULL (FK → wp_users.ID)
+scheduled_by BIGINT NOT NULL (FK → wp_users.ID)
+consultation_date DATETIME NOT NULL
+duration_minutes INT DEFAULT 60
+consultation_type VARCHAR(100) (initial, follow_up, results_review)
+status VARCHAR(50) DEFAULT 'scheduled' (scheduled, completed, cancelled)
+meeting_link VARCHAR(500)
+notes TEXT
+summary TEXT
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 7. diag_timeline
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL (FK → diag_children.id)
+stage VARCHAR(100) NOT NULL (event type identifier)
+details TEXT (event description/content)
+updated_by BIGINT NOT NULL (FK → wp_users.ID)
+created_at DATETIME
+```
+
+### 8. diag_specialist_assignments
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL (FK → diag_children.id)
+specialist_id BIGINT NOT NULL (FK → wp_users.ID)
+assigned_by BIGINT NOT NULL (FK → wp_users.ID)
+role VARCHAR(100) DEFAULT 'primary'
+is_active TINYINT(1) DEFAULT 1
+notes TEXT
+created_at DATETIME
+updated_at DATETIME
+UNIQUE KEY (child_id, specialist_id)
+```
+
+### 9. diag_document_notes
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+document_id BIGINT NOT NULL (FK → diag_documents.id)
+specialist_id BIGINT NOT NULL (FK → wp_users.ID)
+note TEXT NOT NULL
+created_at DATETIME
+updated_at DATETIME
+```
+
+### 10. diag_messages
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT (FK → diag_children.id)
+sender_id BIGINT NOT NULL (FK → wp_users.ID)
+recipient_id BIGINT (FK → wp_users.ID)
+subject VARCHAR(255)
+message TEXT NOT NULL
+is_read TINYINT(1) DEFAULT 0
+read_at DATETIME
+parent_message_id BIGINT (FK → self, for replies)
+edited_at DATETIME
+created_at DATETIME
+```
+
+### 11. diag_consultation_allowance
+```sql
+id BIGINT PRIMARY KEY AUTO_INCREMENT
+child_id BIGINT NOT NULL UNIQUE (FK → diag_children.id)
+total_granted INT DEFAULT 0
+total_used INT DEFAULT 0
+created_at DATETIME
+updated_at DATETIME
+```
+
+---
+
+## FEATURE MODULES
+
+### 1. PARENT DASHBOARD
+**Shortcode:** `[diag_parent_dashboard]`
+
+**Features:**
+- **Child Selector:** Dropdown for parents with multiple children
+- **Child Profile:** View/edit child information
+- **Documents Tab:**
+  - Upload documents (drag & drop or file picker)
+  - Categorize uploads (medical records, lab results, etc.)
+  - Download own documents
+  - Delete own documents
+- **Lab Tests Tab:**
+  - View ordered tests with status
+  - Payment button (links to WooCommerce product)
+  - See booking date/time when scheduled
+- **Timeline Tab:** 
+  - Chronological activity feed
+  - All events related to child's case
+- **Messages Tab:**
+  - View messages from specialist
+  - Reply to messages
+  - Conversation history
+- **Consultations Tab:**
+  - View scheduled consultations
+  - See remaining credits (progress bar)
+  - Meeting link when available
+
+**Access Control:**
+- Requires `portal_access_granted = 1` OR valid WooCommerce purchase
+- Can only see own children
+
+### 2. SPECIALIST DASHBOARD
+**Shortcode:** `[diag_specialist_dashboard]`
+
+**Features:**
+- **My Patients Tab:**
+  - List of assigned children
+  - Click to view patient details
+- **Patient Detail View:**
+  - **Overview Tab:** Child info, parent contact, case summary
+  - **Documents Tab:** 
+    - View all uploaded documents
+    - Mark as reviewed
+    - Download documents (secure streaming)
+    - Add internal notes
+  - **Lab Tests Tab:**
+    - View ordered tests
+    - Order new tests from catalog (inline form)
+    - Book test appointments
+    - Update test status
+  - **Notes Tab:**
+    - View all document notes
+    - Add new notes
+  - **Timeline Tab:**
+    - View case history
+    - Add timeline entries
+  - **Messages Tab:**
+    - Send messages to parent
+    - View conversation history
+    - Edit own messages
+- **Consultations Tab:**
+  - View all scheduled consultations
+  - Schedule new consultation (uses credit)
+  - Cancel consultation (refunds credit)
+
+**Access Control:**
+- Must be assigned to child via `diag_specialist_assignments`
+- Concierge role can access all children
+
+### 3. ADMIN DASHBOARD
+**Shortcode:** `[diag_admin_dashboard]`
+
+**WordPress Admin Pages:**
+
+#### Overview (Dashboard)
+- Statistics: total parents, children, pending tests, consultations
+- Recent activity feed
+- Quick actions
+
+#### Cases Management
+- List all children with filters
+- Assign/unassign specialists
+- View case details
+- Manual portal access control
+
+#### Lab Test Catalog
+- Add/edit/delete catalog items
+- Set prices
+- Link to WooCommerce products
+- Manage categories
+
+#### Email Templates
+- Edit 10 email templates
+- Preview emails
+- Send test emails
+- Enable/disable templates
+
+#### User Management
+- **Create User Tab:** Form to create specialists, concierge, parents
+- **Specialists Tab:** List all specialists
+- **Concierge Tab:** List all concierge users
+- **Parents Tab:** 
+  - List all parents
+  - Grant/revoke portal access
+  - View children count
+
+#### Settings
+- General settings
+- WooCommerce product → credit mapping
+- File upload settings
+
+---
+
+## WOOCOMMERCE INTEGRATION
+
+### Automatic Access Grant
+**Hook:** `woocommerce_order_status_completed`
+
+**Flow:**
+1. Customer purchases diagnostic package
+2. Order completes
+3. Plugin checks if customer has parent profile
+4. If not, creates parent profile
+5. Sets `portal_access_granted = 1`
+6. If child_id in order meta, links to that child
+7. Grants consultation credits based on product meta
+
+### Lab Test Payments
+**Flow:**
+1. Specialist orders test from catalog
+2. If catalog item has `woo_product_id`:
+   - Parent sees "Pay" button in dashboard
+   - Button links to: `/cart/?add-to-cart={product_id}&lab_test_id={test_id}`
+3. On order completion, test's `payment_status` → 'paid'
+
+### Consultation Credits
+**Product Meta Field:** `_diag_consultation_credits`
+
+**Flow:**
+1. Admin sets credits per product in Settings
+2. On purchase completion:
+   - Credits added to `diag_consultation_allowance.total_granted`
+3. On consultation booking:
+   - Atomic: `UPDATE ... SET total_used = total_used + 1 WHERE total_used < total_granted`
+4. On consultation cancel:
+   - `total_used = total_used - 1`
+
+---
+
+## FILE UPLOAD SYSTEM
+
+### Upload Flow
+1. Parent uploads via AJAX
+2. File validated (type, size)
+3. Stored in: `wp-content/uploads/diagnostics-portal/{child_id}/{YYYY}/{MM}/{hash_filename}`
+4. Original filename stored in database
+5. No direct URL access
+
+### Secure Download
+**Endpoint:** `?diag_download={document_id}&nonce={nonce}`
+
+1. Verify nonce
+2. Check user has access to child
+3. Stream file via `readfile()` with proper headers
+4. No direct filesystem path exposed
+
+### Allowed File Types
+- PDF, DOC, DOCX
+- JPG, JPEG, PNG, GIF
+- XLS, XLSX
+- TXT
+
+---
+
+## EMAIL NOTIFICATION SYSTEM
+
+### Templates (10 total)
+1. **new_account** - Welcome email on registration
+2. **child_created** - When child profile is added
+3. **package_purchased** - WooCommerce purchase complete
+4. **specialist_assigned** - Specialist assigned to case
+5. **tests_required** - Lab tests ordered
+6. **lab_booking_confirmed** - Test appointment scheduled
+7. **results_ready** - Lab results uploaded
+8. **consultation_scheduled** - Consultation booked
+9. **new_message** - Message from specialist
+10. **parent_reply** - Parent replied to message
+
+### Template Variables
+Each template supports variables like:
+- `{parent_name}`, `{child_name}`
+- `{specialist_name}`, `{dashboard_url}`
+- `{test_name}`, `{consultation_date}`
+- Custom per-template variables
+
+### Email Function
+```php
+Diag_Portal_Email::send($template_key, $child_id, $extra_vars);
+```
+
+---
+
+## AJAX ENDPOINTS
+
+### Parent Actions
+- `diag_upload_document` - Upload file
+- `diag_delete_document` - Delete own document
+- `diag_parent_reply_message` - Reply to specialist
+- `diag_update_child_profile` - Update child info
+
+### Specialist Actions
+- `diag_mark_document_reviewed` - Mark document reviewed
+- `diag_add_document_note` - Add note to document
+- `diag_order_lab_test` - Order test from catalog
+- `diag_book_lab_test` - Schedule test appointment
+- `diag_send_parent_message` - Send message to parent
+- `diag_edit_message` - Edit own message
+- `diag_schedule_consultation` - Book consultation
+- `diag_cancel_consultation` - Cancel consultation
+
+### Admin Actions
+- `diag_assign_specialist` - Assign specialist to child
+- `diag_unassign_specialist` - Remove assignment
+- `diag_add_catalog_item` - Add lab test to catalog
+- `diag_update_catalog_item` - Edit catalog item
+- `diag_delete_catalog_item` - Remove from catalog
+- `diag_grant_portal_access` - Manual access grant
+- `diag_revoke_portal_access` - Revoke access
+- `diag_create_user` - Create portal user
+- `diag_save_email_template` - Update template
+- `diag_add_consultation_credits` - Manual credit add
+
+---
+
+## SECURITY MODEL
+
+### Nonce Validation
+All AJAX calls require: `nonce: diagPortal.nonce`
+Verified via: `wp_verify_nonce($_POST['nonce'], 'diag_portal_nonce')`
+
+### Capability Checks
+Every endpoint verifies:
+```php
+if (!current_user_can('required_capability')) {
+    wp_send_json_error('Access denied');
+}
+```
+
+### Child Access Check
+```php
+Diag_Portal_Security::check_child_access($child_id);
+```
+- Admins/Concierge: Always allowed
+- Parents: Only own children
+- Specialists: Only assigned children
+
+### File Access
+- No direct URL access to uploads
+- Streaming endpoint with auth check
+- Files stored outside web root pattern
+
+---
+
+## FRONTEND ASSETS
+
+### CSS Files (5)
+1. `common.css` - Shared styles, variables, utilities
+2. `parent-dashboard.css` - Parent dashboard specific
+3. `specialist-dashboard.css` - Specialist dashboard specific
+4. `admin-dashboard.css` - Admin shortcode dashboard
+5. `admin-styles.css` - WordPress admin pages
+
+### JavaScript Files (5)
+1. `common.js` - Utilities, notifications, shared functions
+2. `parent-dashboard.js` - Parent dashboard interactions
+3. `specialist-dashboard.js` - Specialist dashboard interactions
+4. `admin-dashboard.js` - Admin shortcode interactions
+5. `admin-scripts.js` - WordPress admin pages
+
+### CSS Variables (Theming)
+```css
+:root {
+    --diag-primary-dark: #042f4d;
+    --diag-primary-mid: #064a74;
+    --diag-primary: #00598d;
+    --diag-highlight: #00a4f4;
+    --diag-highlight-light: #75d4ff;
+    --diag-accent: #2cbeff;
+    --diag-background: #fafafa;
+    --diag-background-light: #eff9ff;
+    --diag-text: #111111;
+    --diag-success: #28a745;
+    --diag-warning: #ffc107;
+    --diag-danger: #dc3545;
+}
+```
+
+---
+
+## SHORTCODES
+
+| Shortcode | Description | Role Required |
+|-----------|-------------|---------------|
+| `[diag_parent_dashboard]` | Parent portal | diag_parent |
+| `[diag_specialist_dashboard]` | Specialist portal | diag_specialist |
+| `[diag_admin_dashboard]` | Admin dashboard | diag_concierge or admin |
+| `[diag_portal_landing]` | Public landing/login | None |
+
+---
+
+## DEPENDENCIES MAP
+
+```
+Main Plugin (diagnostics-portal.php)
+├── includes/database.php
+│   └── Creates all 11 tables via dbDelta
+├── includes/roles.php
+│   └── Creates 3 roles + capabilities
+├── includes/security.php
+│   └── Nonce verification + access checks
+├── includes/helpers.php
+│   └── Utility functions
+├── includes/file-upload.php
+│   └── Upload handling + secure streaming
+├── includes/workflows.php
+│   └── Stage management + timeline
+├── includes/woocommerce.php
+│   └── Order hooks + credit system
+├── includes/email.php
+│   └── Template management + sending
+└── includes/endpoints.php
+    └── All AJAX handlers
+
+dashboards/
+├── parent-dashboard.php → uses database.php, security.php, helpers.php
+├── specialist-dashboard.php → uses database.php, security.php, helpers.php
+└── admin-dashboard.php → uses database.php, security.php, helpers.php
+
+templates/admin/
+├── overview.php
+├── cases.php
+├── labs.php
+├── emails.php
+├── users.php
+└── settings.php
+```
+
+---
+
+## ACTIVATION/DEACTIVATION
+
+### On Activation
+1. Create all database tables
+2. Create user roles and capabilities
+3. Install default email templates
+4. Create upload directories
+5. Flush rewrite rules
+
+### On Deactivation
+1. Remove roles (optional)
+2. Flush rewrite rules
+
+### On Uninstall (uninstall.php)
+1. Drop all custom tables
+2. Delete all options
+3. Remove uploaded files
+4. Remove user roles
+
+---
+
+## LOCALIZATION
+
+- All strings use `__()` or `_e()` functions
+- Text domain: `diagnostics-portal`
+- Current language: Polish (Polski)
+- POT file included for translations
