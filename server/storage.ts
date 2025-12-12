@@ -43,7 +43,8 @@ export interface AdminStats {
   pendingDocuments: number;
 }
 
-export interface ParentWithUser extends Parent {
+export interface ParentWithUser {
+  parent: Parent;
   user: User;
 }
 
@@ -302,7 +303,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(parents.createdAt));
     
     return result.map(row => ({
-      ...row.parents,
+      parent: row.parents,
       user: row.users
     }));
   }
