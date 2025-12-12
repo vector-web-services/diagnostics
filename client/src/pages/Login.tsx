@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
-import { ShieldCheck, User, Users, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -44,20 +43,20 @@ export default function Login() {
           <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 mb-4 shadow-sm backdrop-blur-sm border border-primary/20">
             <div className="h-6 w-6 rounded-full bg-primary" />
           </div>
-          <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">CareCompass</h1>
-          <p className="text-muted-foreground mt-2">Unified diagnostics portal for autism care</p>
+          <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">ASD Diagnostics Portal</h1>
+          <p className="text-muted-foreground mt-2">Zintegrowany portal diagnostyki i terapii autyzmu</p>
         </div>
 
         <Card className="border-muted shadow-xl backdrop-blur-md bg-card/90">
           <CardHeader>
-            <CardTitle>Welcome back</CardTitle>
-            <CardDescription>Sign in to access your dashboard</CardDescription>
+            <CardTitle>Witaj ponownie</CardTitle>
+            <CardDescription>Zaloguj się, aby uzyskać dostęp do panelu</CardDescription>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="parent" className="w-full">
               <TabsList className="grid w-full grid-cols-3 mb-6">
-                <TabsTrigger value="parent">Parent</TabsTrigger>
-                <TabsTrigger value="specialist">Specialist</TabsTrigger>
+                <TabsTrigger value="parent">Rodzic</TabsTrigger>
+                <TabsTrigger value="specialist">Specjalista</TabsTrigger>
                 <TabsTrigger value="admin">Admin</TabsTrigger>
               </TabsList>
               
@@ -65,10 +64,10 @@ export default function Login() {
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-parent">Email</Label>
-                    <Input id="email-parent" placeholder="parent@example.com" defaultValue="sarah.miller@example.com" />
+                    <Input id="email-parent" placeholder="rodzic@example.com" defaultValue="sarah.miller@example.com" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="password-parent">Password</Label>
+                    <Label htmlFor="password-parent">Hasło</Label>
                     <Input id="password-parent" type="password" />
                   </div>
                   <Button 
@@ -77,7 +76,7 @@ export default function Login() {
                     disabled={isLoading}
                     data-testid="btn-login-parent"
                   >
-                    {isLoading ? "Signing in..." : "Sign In as Parent"}
+                    {isLoading ? "Logowanie..." : "Zaloguj jako Rodzic"}
                   </Button>
                 </div>
               </TabsContent>
@@ -86,10 +85,10 @@ export default function Login() {
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="email-spec">Email</Label>
-                    <Input id="email-spec" placeholder="dr.name@clinic.com" defaultValue="dr.chen@clinic.com" />
+                    <Input id="email-spec" placeholder="dr.nazwisko@klinika.com" defaultValue="dr.chen@clinic.com" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="password-spec">Password</Label>
+                    <Label htmlFor="password-spec">Hasło</Label>
                     <Input id="password-spec" type="password" />
                   </div>
                   <Button 
@@ -98,7 +97,7 @@ export default function Login() {
                     disabled={isLoading}
                     data-testid="btn-login-specialist"
                   >
-                     {isLoading ? "Signing in..." : "Sign In as Specialist"}
+                     {isLoading ? "Logowanie..." : "Zaloguj jako Specjalista"}
                   </Button>
                 </div>
               </TabsContent>
@@ -110,7 +109,7 @@ export default function Login() {
                     <Input id="email-admin" placeholder="admin@portal.com" defaultValue="admin@portal.com" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="password-admin">Password</Label>
+                    <Label htmlFor="password-admin">Hasło</Label>
                     <Input id="password-admin" type="password" />
                   </div>
                   <Button 
@@ -119,7 +118,7 @@ export default function Login() {
                     disabled={isLoading}
                     data-testid="btn-login-admin"
                   >
-                     {isLoading ? "Signing in..." : "Sign In as Admin"}
+                     {isLoading ? "Logowanie..." : "Zaloguj jako Admin"}
                   </Button>
                 </div>
               </TabsContent>
@@ -127,7 +126,7 @@ export default function Login() {
           </CardContent>
           <CardFooter className="flex justify-center border-t p-4 bg-muted/30">
             <p className="text-xs text-muted-foreground">
-              Secure HIPAA-Compliant Portal
+              Bezpieczny Portal Zgodny z RODO/HIPAA
             </p>
           </CardFooter>
         </Card>

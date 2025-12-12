@@ -11,12 +11,12 @@ import Layout from '@/components/layout/Layout';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 
 const data = [
-  { name: "Jan", total: 12 },
-  { name: "Feb", total: 18 },
+  { name: "Sty", total: 12 },
+  { name: "Lut", total: 18 },
   { name: "Mar", total: 24 },
-  { name: "Apr", total: 32 },
-  { name: "May", total: 45 },
-  { name: "Jun", total: 56 },
+  { name: "Kwi", total: 32 },
+  { name: "Maj", total: 45 },
+  { name: "Cze", total: 56 },
 ];
 
 export default function AdminDashboard() {
@@ -25,13 +25,13 @@ export default function AdminDashboard() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Admin Overview</h1>
-            <p className="text-muted-foreground mt-1">Platform statistics and management</p>
+            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Przegląd Administratora</h1>
+            <p className="text-muted-foreground mt-1">Statystyki platformy i zarządzanie</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline">Export Reports</Button>
+            <Button variant="outline">Eksportuj Raporty</Button>
             <Button className="gap-2">
-              <UserPlus className="h-4 w-4" /> Add User
+              <UserPlus className="h-4 w-4" /> Dodaj Użytkownika
             </Button>
           </div>
         </div>
@@ -40,42 +40,42 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+              <CardTitle className="text-sm font-medium">Całkowity Przychód</CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">$45,231.89</div>
-              <p className="text-xs text-muted-foreground">+20.1% from last month</p>
+              <p className="text-xs text-muted-foreground">+20.1% od zeszłego miesiąca</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Subscriptions</CardTitle>
+              <CardTitle className="text-sm font-medium">Aktywne Subskrypcje</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">+2350</div>
-              <p className="text-xs text-muted-foreground">+180.1% from last month</p>
+              <p className="text-xs text-muted-foreground">+180.1% od zeszłego miesiąca</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Lab Tests Ordered</CardTitle>
+              <CardTitle className="text-sm font-medium">Zlecone Badania</CardTitle>
               <Activity className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">12,234</div>
-              <p className="text-xs text-muted-foreground">+19% from last month</p>
+              <p className="text-xs text-muted-foreground">+19% od zeszłego miesiąca</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Specialists</CardTitle>
+              <CardTitle className="text-sm font-medium">Aktywni Specjaliści</CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">573</div>
-              <p className="text-xs text-muted-foreground">+201 since last hour</p>
+              <p className="text-xs text-muted-foreground">+201 w ciągu ostatniej godziny</p>
             </CardContent>
           </Card>
         </div>
@@ -84,8 +84,8 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-7 gap-8">
           <Card className="lg:col-span-4">
             <CardHeader>
-              <CardTitle>User Growth</CardTitle>
-              <CardDescription>New parent registrations over time</CardDescription>
+              <CardTitle>Wzrost Liczby Użytkowników</CardTitle>
+              <CardDescription>Nowe rejestracje rodziców w czasie</CardDescription>
             </CardHeader>
             <CardContent className="pl-2">
               <div className="h-[300px]">
@@ -123,8 +123,8 @@ export default function AdminDashboard() {
 
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>Latest system events</CardDescription>
+              <CardTitle>Ostatnia Aktywność</CardTitle>
+              <CardDescription>Ostatnie zdarzenia systemowe</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-8">
@@ -132,13 +132,13 @@ export default function AdminDashboard() {
                   <div key={i} className="flex items-center">
                     <div className="space-y-1">
                       <p className="text-sm font-medium leading-none">
-                        Dr. Chen ordered OAT Test
+                        Dr. Chen zlecił test OAT
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        for Patient Leo Miller • {i}h ago
+                        dla Pacjenta Leo Miller • {i} godz. temu
                       </p>
                     </div>
-                    <div className="ml-auto font-medium text-xs text-primary">View</div>
+                    <div className="ml-auto font-medium text-xs text-primary">Zobacz</div>
                   </div>
                 ))}
               </div>

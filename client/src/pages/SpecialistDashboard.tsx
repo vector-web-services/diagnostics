@@ -31,11 +31,11 @@ export default function SpecialistDashboard() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Specialist Portal</h1>
-            <p className="text-muted-foreground mt-1">Manage your assigned cases and reviews</p>
+            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Portal Specjalisty</h1>
+            <p className="text-muted-foreground mt-1">Zarządzaj przydzielonymi przypadkami i przeglądami</p>
           </div>
           <Button className="shadow-lg shadow-primary/20">
-            <Users className="mr-2 h-4 w-4" /> Assign New Patient
+            <Users className="mr-2 h-4 w-4" /> Przypisz Nowego Pacjenta
           </Button>
         </div>
 
@@ -43,32 +43,32 @@ export default function SpecialistDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Patients</CardTitle>
+              <CardTitle className="text-sm font-medium">Aktywni Pacjenci</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{filteredPatients.length}</div>
-              <p className="text-xs text-muted-foreground">+2 from last month</p>
+              <p className="text-xs text-muted-foreground">+2 od zeszłego miesiąca</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Reviews</CardTitle>
+              <CardTitle className="text-sm font-medium">Oczekujące Przeglądy</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">5</div>
-              <p className="text-xs text-muted-foreground">Documents waiting for approval</p>
+              <p className="text-xs text-muted-foreground">Dokumenty oczekujące na zatwierdzenie</p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Upcoming Consultations</CardTitle>
+              <CardTitle className="text-sm font-medium">Nadchodzące Konsultacje</CardTitle>
               <Calendar className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">8</div>
-              <p className="text-xs text-muted-foreground">Scheduled for this week</p>
+              <p className="text-xs text-muted-foreground">Zaplanowane na ten tydzień</p>
             </CardContent>
           </Card>
         </div>
@@ -78,14 +78,14 @@ export default function SpecialistDashboard() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>My Patients</CardTitle>
-                <CardDescription>List of children assigned to your care</CardDescription>
+                <CardTitle>Moi Pacjenci</CardTitle>
+                <CardDescription>Lista dzieci pod Twoją opieką</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative w-64">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    placeholder="Search patients..." 
+                    placeholder="Szukaj pacjentów..." 
                     className="pl-9 bg-background" 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -101,11 +101,11 @@ export default function SpecialistDashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Diagnosis</TableHead>
-                  <TableHead>Recent Activity</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>Pacjent</TableHead>
+                  <TableHead>Etap</TableHead>
+                  <TableHead>Diagnoza</TableHead>
+                  <TableHead>Ostatnia Aktywność</TableHead>
+                  <TableHead className="text-right">Akcje</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -119,7 +119,7 @@ export default function SpecialistDashboard() {
                         </Avatar>
                         <div>
                           <div className="font-medium">{child.firstName} {child.lastName}</div>
-                          <div className="text-xs text-muted-foreground">DOB: {child.dob}</div>
+                          <div className="text-xs text-muted-foreground">Ur.: {child.dob}</div>
                         </div>
                       </div>
                     </TableCell>
@@ -130,7 +130,7 @@ export default function SpecialistDashboard() {
                     </TableCell>
                     <TableCell>{child.diagnosis}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">
-                      Lab results uploaded 2 days ago
+                      Wyniki badań przesłane 2 dni temu
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -140,9 +140,9 @@ export default function SpecialistDashboard() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem>View Dashboard</DropdownMenuItem>
-                          <DropdownMenuItem>Order Lab Test</DropdownMenuItem>
-                          <DropdownMenuItem>Schedule Consultation</DropdownMenuItem>
+                          <DropdownMenuItem>Zobacz Panel</DropdownMenuItem>
+                          <DropdownMenuItem>Zleć Badanie</DropdownMenuItem>
+                          <DropdownMenuItem>Umów Konsultację</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

@@ -6,7 +6,6 @@ import {
   Download, 
   Trash2, 
   Clock, 
-  CheckCircle2, 
   AlertCircle,
   CreditCard,
   Calendar as CalendarIcon,
@@ -22,10 +21,36 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import Layout from '@/components/layout/Layout';
 import { MOCK_CHILDREN, MOCK_DOCUMENTS, MOCK_LAB_TESTS, MOCK_TIMELINE, CURRENT_USER } from '@/lib/mockData';
 import { format } from 'date-fns';
+import { pl } from 'date-fns/locale';
+
+// Helper to translate mock data categories on the fly
+const translateCategory = (cat: string) => {
+  const map: Record<string, string> = {
+    'Medical Records': 'Dokumentacja Medyczna',
+    'Lab Results': 'Wyniki Badań',
+    'Prescriptions': 'Recepty',
+    'Reports': 'Raporty',
+    'Initial': 'Wstępny',
+    'Assessment': 'Ocena',
+    'Treatment': 'Leczenie',
+    'Maintenance': 'Utrzymanie'
+  };
+  return map[cat] || cat;
+};
+
+const translateStatus = (status: string) => {
+  const map: Record<string, string> = {
+    'Reviewed': 'Sprawdzone',
+    'Pending': 'Oczekujące',
+    'Booked': 'Zarezerwowane',
+    'Completed': 'Zakończone',
+    'Cancelled': 'Anulowane'
+  };
+  return map[status] || status;
+};
 
 export default function ParentDashboard() {
   const [activeChild, setActiveChild] = useState(MOCK_CHILDREN[0]);
@@ -41,7 +66,7 @@ export default function ParentDashboard() {
     const newDoc = {
       id: `d${Date.now()}`,
       childId: activeChild.id,
-      name: 'New_Upload.pdf',
+      name: 'Nowy_Plik_Przeslany.pdf',
       type: 'pdf' as const,
       category: 'Medical Records' as const,
       date: new Date().toISOString(),
@@ -57,8 +82,8 @@ export default function ParentDashboard() {
         {/* Child Selector & Profile Header */}
         <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
           <div>
-            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Welcome back, {CURRENT_USER.name}</p>
+            <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">Panel Główny</h1>
+            <p className="text-muted-foreground mt-1">Witaj ponownie, {CURRENT_USER.name}</p>
           </div>
           
           <div className="flex items-center gap-3 bg-card p-1.5 rounded-xl border shadow-sm">
@@ -96,31 +121,31 @@ export default function ParentDashboard() {
                 <div className="flex items-center gap-3">
                   <h2 className="text-2xl font-bold font-heading">{activeChild.firstName} {activeChild.lastName}</h2>
                   <Badge variant="outline" className="bg-background/50 backdrop-blur-sm">
-                    {activeChild.stage} Stage
+                    Etap: {translateCategory(activeChild.stage)}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 text-sm">
                   <div>
-                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Date of Birth</span>
-                    <span className="font-medium">{format(new Date(activeChild.dob), 'MMMM d, yyyy')}</span>
+                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Data Urodzenia</span>
+                    <span className="font-medium">{format(new Date(activeChild.dob), 'd MMMM yyyy', { locale: pl })}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Diagnosis</span>
+                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Diagnoza</span>
                     <span className="font-medium">{activeChild.diagnosis}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Next Step</span>
-                    <span className="font-medium text-primary">Follow-up Consultation</span>
+                    <span className="text-muted-foreground block text-xs uppercase tracking-wider">Następny Krok</span>
+                    <span className="font-medium text-primary">Konsultacja Kontrolna</span>
                   </div>
                 </div>
               </div>
               
               <div className="w-full md:w-auto flex flex-col gap-2">
                 <Button className="w-full shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all">
-                  Book Consultation
+                  Umów Konsultację
                 </Button>
                 <div className="text-xs text-center text-muted-foreground">
-                  2 credits remaining
+                  pozostały 2 kredyty
                 </div>
                 <Progress value={66} className="h-1.5 w-full" />
               </div>
@@ -132,25 +157,25 @@ export default function ParentDashboard() {
         <Tabs defaultValue="documents" className="space-y-6">
           <TabsList className="bg-card border p-1 h-auto grid grid-cols-2 md:grid-cols-4 gap-1 w-full md:w-auto">
             <TabsTrigger value="documents" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-              <FileText className="h-4 w-4" /> Documents
+              <FileText className="h-4 w-4" /> Dokumenty
             </TabsTrigger>
             <TabsTrigger value="labs" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-              <FlaskConical className="h-4 w-4" /> Lab Tests
+              <FlaskConical className="h-4 w-4" /> Badania
             </TabsTrigger>
             <TabsTrigger value="timeline" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-              <Clock className="h-4 w-4" /> Timeline
+              <Clock className="h-4 w-4" /> Oś Czasu
             </TabsTrigger>
             <TabsTrigger value="messages" className="gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
-              <MessageSquare className="h-4 w-4" /> Messages
+              <MessageSquare className="h-4 w-4" /> Wiadomości
             </TabsTrigger>
           </TabsList>
 
           {/* Documents Tab */}
           <TabsContent value="documents" className="space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold">Medical Records & Reports</h3>
+              <h3 className="text-lg font-semibold">Dokumentacja Medyczna i Raporty</h3>
               <Button onClick={handleUpload} variant="outline" className="gap-2 border-dashed">
-                <Upload className="h-4 w-4" /> Upload Document
+                <Upload className="h-4 w-4" /> Prześlij Dokument
               </Button>
             </div>
             
@@ -162,19 +187,19 @@ export default function ParentDashboard() {
                       <FileText className="h-5 w-5" />
                     </div>
                     {doc.status === 'Reviewed' ? (
-                      <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">Reviewed</Badge>
+                      <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">Sprawdzone</Badge>
                     ) : (
-                      <Badge variant="secondary" className="bg-amber-50 text-amber-700 border-amber-200">Pending</Badge>
+                      <Badge variant="secondary" className="bg-amber-50 text-amber-700 border-amber-200">Oczekujące</Badge>
                     )}
                   </CardHeader>
                   <CardContent>
                     <div className="font-semibold truncate mb-1" title={doc.name}>{doc.name}</div>
                     <div className="text-xs text-muted-foreground flex justify-between">
-                      <span>{format(new Date(doc.date), 'MMM d, yyyy')}</span>
+                      <span>{format(new Date(doc.date), 'd MMM yyyy', { locale: pl })}</span>
                       <span>{doc.size}</span>
                     </div>
                     <div className="mt-2 text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded inline-block">
-                      {doc.category}
+                      {translateCategory(doc.category)}
                     </div>
                   </CardContent>
                   <CardFooter className="pt-0 flex justify-between opacity-0 group-hover:opacity-100 transition-opacity">
@@ -193,14 +218,14 @@ export default function ParentDashboard() {
                 <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
                   <Plus className="h-6 w-6" />
                 </div>
-                <span className="font-medium text-sm">Upload New File</span>
+                <span className="font-medium text-sm">Prześlij Nowy Plik</span>
               </button>
             </div>
           </TabsContent>
 
           {/* Lab Tests Tab */}
           <TabsContent value="labs" className="space-y-4">
-            <h3 className="text-lg font-semibold">Ordered Lab Tests</h3>
+            <h3 className="text-lg font-semibold">Zlecone Badania</h3>
             <div className="rounded-xl border bg-card overflow-hidden">
               {childLabs.map((lab, index) => (
                 <div key={lab.id} className={`p-4 flex flex-col md:flex-row items-center justify-between gap-4 ${index !== childLabs.length - 1 ? 'border-b' : ''}`}>
@@ -215,7 +240,7 @@ export default function ParentDashboard() {
                     <div>
                       <div className="font-semibold">{lab.name}</div>
                       <div className="text-sm text-muted-foreground">
-                        {lab.date ? `Date: ${format(new Date(lab.date), 'PPP')}` : 'Action Required'}
+                        {lab.date ? `Data: ${format(new Date(lab.date), 'd MMM yyyy', { locale: pl })}` : 'Wymagane działanie'}
                       </div>
                     </div>
                   </div>
@@ -226,17 +251,17 @@ export default function ParentDashboard() {
                         lab.status === 'Booked' ? 'border-blue-200 text-blue-700 bg-blue-50' :
                         'border-amber-200 text-amber-700 bg-amber-50'}
                     `}>
-                      {lab.status}
+                      {translateStatus(lab.status)}
                     </Badge>
                     
                     {lab.status === 'Pending' && (
                       <Button size="sm" className="gap-2">
-                        <CreditCard className="h-4 w-4" /> Pay ${lab.price}
+                        <CreditCard className="h-4 w-4" /> Zapłać ${lab.price}
                       </Button>
                     )}
                     {lab.status === 'Completed' && (
                       <Button size="sm" variant="outline" className="gap-2">
-                        <Download className="h-4 w-4" /> Results
+                        <Download className="h-4 w-4" /> Wyniki
                       </Button>
                     )}
                   </div>
@@ -249,8 +274,8 @@ export default function ParentDashboard() {
           <TabsContent value="timeline">
             <Card>
               <CardHeader>
-                <CardTitle>Care Timeline</CardTitle>
-                <CardDescription>Recent activity and milestones</CardDescription>
+                <CardTitle>Oś Czasu Opieki</CardTitle>
+                <CardDescription>Ostatnia aktywność i kamienie milowe</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="relative pl-6 border-l-2 border-muted space-y-8">
@@ -267,7 +292,7 @@ export default function ParentDashboard() {
                       </div>
                       <div>
                         <span className="text-xs text-muted-foreground font-medium">
-                          {format(new Date(item.date), 'MMM d, h:mm a')}
+                          {format(new Date(item.date), 'd MMM, HH:mm', { locale: pl })}
                         </span>
                         <h4 className="font-semibold mt-0.5">{item.title}</h4>
                         <p className="text-sm text-muted-foreground mt-1">{item.description}</p>
@@ -290,7 +315,7 @@ export default function ParentDashboard() {
                    </Avatar>
                    <div>
                      <div className="font-semibold">Dr. Emily Chen</div>
-                     <div className="text-xs text-muted-foreground">Specialist • Online</div>
+                     <div className="text-xs text-muted-foreground">Specjalista • Online</div>
                    </div>
                  </div>
                  <Button variant="ghost" size="icon">
@@ -306,8 +331,8 @@ export default function ParentDashboard() {
                        <AvatarFallback>DC</AvatarFallback>
                      </Avatar>
                      <div className="bg-muted p-3 rounded-2xl rounded-tl-none max-w-[80%] text-sm">
-                       <p>Hello Sarah, I've reviewed Leo's latest lab results. Everything looks stable, but I'd like to discuss the Vitamin D levels during our next consultation.</p>
-                       <span className="text-[10px] text-muted-foreground mt-1 block">Yesterday 2:30 PM</span>
+                       <p>Dzień dobry Pani Saro, przejrzałam ostatnie wyniki badań Leo. Wszystko wygląda stabilnie, ale chciałabym omówić poziom witaminy D podczas naszej następnej konsultacji.</p>
+                       <span className="text-[10px] text-muted-foreground mt-1 block">Wczoraj 14:30</span>
                      </div>
                    </div>
                    
@@ -317,8 +342,8 @@ export default function ParentDashboard() {
                        <AvatarFallback>SM</AvatarFallback>
                      </Avatar>
                      <div className="bg-primary text-primary-foreground p-3 rounded-2xl rounded-tr-none max-w-[80%] text-sm">
-                       <p>Thanks Dr. Chen. I'll book a slot for next week. Should we change his supplements in the meantime?</p>
-                       <span className="text-[10px] text-primary-foreground/70 mt-1 block">Yesterday 3:15 PM</span>
+                       <p>Dziękuję Dr. Chen. Zarezerwuję termin na przyszły tydzień. Czy powinniśmy w międzyczasie zmienić jego suplementację?</p>
+                       <span className="text-[10px] text-primary-foreground/70 mt-1 block">Wczoraj 15:15</span>
                      </div>
                    </div>
                 </div>
@@ -329,7 +354,7 @@ export default function ParentDashboard() {
                   <Button variant="ghost" size="icon">
                     <Upload className="h-5 w-5 text-muted-foreground" />
                   </Button>
-                  <Input placeholder="Type a message..." className="bg-background border-muted" />
+                  <Input placeholder="Wpisz wiadomość..." className="bg-background border-muted" />
                   <Button size="icon">
                     <Send className="h-4 w-4" />
                   </Button>

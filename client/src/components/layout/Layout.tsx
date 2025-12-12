@@ -51,24 +51,24 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
 
   const navItems = {
     parent: [
-      { icon: LayoutDashboard, label: 'Overview', href: '/dashboard' },
-      { icon: Users, label: 'Child Profile', href: '/dashboard/profile' },
-      { icon: FileText, label: 'Documents', href: '/dashboard/documents' },
-      { icon: FlaskConical, label: 'Lab Tests', href: '/dashboard/labs' },
-      { icon: MessageSquare, label: 'Messages', href: '/dashboard/messages' },
-      { icon: Calendar, label: 'Consultations', href: '/dashboard/schedule' },
+      { icon: LayoutDashboard, label: 'Przegląd', href: '/dashboard' },
+      { icon: Users, label: 'Profil Dziecka', href: '/dashboard/profile' },
+      { icon: FileText, label: 'Dokumenty', href: '/dashboard/documents' },
+      { icon: FlaskConical, label: 'Badania Lab.', href: '/dashboard/labs' },
+      { icon: MessageSquare, label: 'Wiadomości', href: '/dashboard/messages' },
+      { icon: Calendar, label: 'Konsultacje', href: '/dashboard/schedule' },
     ],
     specialist: [
-      { icon: Users, label: 'My Patients', href: '/specialist' },
-      { icon: Calendar, label: 'Schedule', href: '/specialist/schedule' },
-      { icon: MessageSquare, label: 'Messages', href: '/specialist/messages' },
-      { icon: FileText, label: 'Review Docs', href: '/specialist/reviews' },
+      { icon: Users, label: 'Moi Pacjenci', href: '/specialist' },
+      { icon: Calendar, label: 'Harmonogram', href: '/specialist/schedule' },
+      { icon: MessageSquare, label: 'Wiadomości', href: '/specialist/messages' },
+      { icon: FileText, label: 'Przegląd Dok.', href: '/specialist/reviews' },
     ],
     admin: [
-      { icon: LayoutDashboard, label: 'Overview', href: '/admin' },
-      { icon: Users, label: 'User Management', href: '/admin/users' },
-      { icon: FlaskConical, label: 'Lab Catalog', href: '/admin/catalog' },
-      { icon: Settings, label: 'Settings', href: '/admin/settings' },
+      { icon: LayoutDashboard, label: 'Przegląd', href: '/admin' },
+      { icon: Users, label: 'Użytkownicy', href: '/admin/users' },
+      { icon: FlaskConical, label: 'Katalog Badań', href: '/admin/catalog' },
+      { icon: Settings, label: 'Ustawienia', href: '/admin/settings' },
     ],
     concierge: []
   };
@@ -78,11 +78,11 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
   const SidebarContent = () => (
     <div className="flex h-full flex-col gap-4">
       <div className="flex h-16 items-center border-b px-6">
-        <div className="flex items-center gap-2 font-heading font-bold text-xl text-primary tracking-tight">
+        <div className="flex items-center gap-2 font-heading font-bold text-lg text-primary tracking-tight">
           <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
             <div className="h-3 w-3 rounded-full bg-primary" />
           </div>
-          CareCompass
+          ASD Diagnostics
         </div>
       </div>
       <div className="flex-1 px-4 py-4">
@@ -109,10 +109,10 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
       </div>
       <div className="border-t p-4">
         <div className="rounded-lg bg-muted/50 p-4">
-          <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Quick Actions</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Szybkie Akcje</h4>
           <Button size="sm" variant="outline" className="w-full justify-start gap-2 bg-background">
             <MessageSquare className="h-3 w-3" />
-            Contact Support
+            Kontakt z Pomocą
           </Button>
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
       {/* Mobile Header */}
       <div className="lg:hidden flex h-16 items-center justify-between border-b bg-card px-4">
         <div className="flex items-center gap-2 font-heading font-bold text-lg text-primary">
-          CareCompass
+          ASD Diagnostics
         </div>
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
@@ -148,9 +148,9 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
         <div className="flex flex-col">
           <header className="flex h-16 items-center justify-between border-b bg-card px-6 lg:px-10">
             <div className="font-medium text-muted-foreground">
-              {currentUser.role === 'parent' && "Parent Dashboard"}
-              {currentUser.role === 'specialist' && "Specialist Portal"}
-              {currentUser.role === 'admin' && "Administration"}
+              {currentUser.role === 'parent' && "Panel Rodzica"}
+              {currentUser.role === 'specialist' && "Portal Specjalisty"}
+              {currentUser.role === 'admin' && "Administracja"}
             </div>
             
             <div className="flex items-center gap-4">
@@ -166,7 +166,11 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
                   <button className="flex items-center gap-3 outline-none">
                     <div className="text-right hidden sm:block">
                       <div className="text-sm font-medium leading-none">{currentUser.name}</div>
-                      <div className="text-xs text-muted-foreground capitalize mt-1">{currentUser.role}</div>
+                      <div className="text-xs text-muted-foreground capitalize mt-1">
+                        {currentUser.role === 'parent' ? 'Rodzic' : 
+                         currentUser.role === 'specialist' ? 'Specjalista' : 
+                         currentUser.role === 'admin' ? 'Administrator' : currentUser.role}
+                      </div>
                     </div>
                     <Avatar className="h-9 w-9 border-2 border-background ring-2 ring-muted">
                       <AvatarImage src={currentUser.avatar} />
@@ -176,22 +180,22 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                  <DropdownMenuLabel>Moje Konto</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => handleRoleChange('parent')}>
-                    Switch to Parent
+                    Przełącz na Rodzica
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleRoleChange('specialist')}>
-                    Switch to Specialist
+                    Przełącz na Specjalistę
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleRoleChange('admin')}>
-                    Switch to Admin
+                    Przełącz na Admina
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <Link href="/">
                     <DropdownMenuItem className="text-destructive focus:text-destructive">
                       <LogOut className="mr-2 h-4 w-4" />
-                      Log out
+                      Wyloguj się
                     </DropdownMenuItem>
                   </Link>
                 </DropdownMenuContent>
