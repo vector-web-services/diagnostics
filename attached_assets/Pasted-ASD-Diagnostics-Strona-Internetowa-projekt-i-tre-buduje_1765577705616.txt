@@ -1,0 +1,22 @@
+ASD Diagnostics - Strona Internetowa - projekt i treść. 
+
+budujemy stronę internetową, która będzie portalem łączyącym rodziców i specjalistów. Ten portal będzie sprzedawał zestawy badań i badania jak i również oferował konsultacje ze specjalistami po to aby ustalić protokuł leczenia dzieci w spektrum (chorób współistniejących). To znaczy, że proces jest taki:
+
+Rodzic wykupuje konsultacje, dostaje dostęp do portalu rodzica. Na portalu mamy do czynienia z Administratorem - odpowiedzialnym za rezerwacje badań, spotkań ze specjalistami itd - ogólną opieką rodzica i jego dziecka. Portal ma miejsce dla rodzica, gdzie rodzic będzie mógł dodać swoje dzieci i patrzeć na to jaki jest progres dziecka jak i również kuminikować się z przypisanym specjalistą, wykupywać nowe badania jak i również wgyrwać dokumenty - centrala dla rodzica i specjalisty i pacjenta. Specjalista będzie mógł sprawdzić dokumenty wgrane przez rodzica (np wyniki badań) i wtedy będzie mógł dodać notatki i rekomendacje - również zalecić kolejną konsultacje i wysłać wiadomość do pacjenta. 
+
+To jest tylko portal, więc reszta strony ASD Diagnostics powinna pokazywać wszystkie badania jakie wykonujemy z dokładnym opisem i powodami dlaczego, proces diagnozy i leczenia, wszyscy specjaliści zaangażowany w projekt, suplementy do kupienia, bezpieczeństwo danych itd. 
+
+Proces pacjenta i scenariusze:
+
+1. Rodzic dziecka w spektrum ma badania i jest w leczeniu u innego specjalisty
+2. Rodzic dziecka w spektrym, ma badania i leczy na własną rękę
+3. Rodzic nie ma badań, nie wie co robić i chce zacząć
+4. Rodzic chce kupić pojedyńcze badania 
+
+Każdy z tych rodziców, rozpoczyna od pierwszej konsultacji. Ta konsultacja odbywa się online. Na niej identyfikujemy gdzie dziecko jest i ile jest badań. zaleca się dalsze badania  - będą pakiety badań podstawowych must have dla kazdego z dzieci, te pakiety mozna wykupic u nas na stronie. 
+
+po konsultacji i ustaleniu badań, specjalista zleca te badania i wtedy pacjent/rodzic je wykonuje potem wgrywa dokument - specjalista/administrator review documents - specjalista otrzymuje powiadomienie ze nowe dokumenty są od rodzica i robi ocenę tych dokumnetów - rodzic dodaje dokumenty do kazdego badania i na tej podstawie jeden ze specjalistów przypisanych do dziecka otrzymuje powiadomienie. 
+
+Kazde badanie ma przypisanego specjaliste, wiec jak jest jakies wykonane i rodzic dodaje dokument, specjalista przypisany dostaje powiadomienie.
+
+po tym jak wszyscy specjaliści 

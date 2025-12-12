@@ -159,7 +159,8 @@ export async function registerRoutes(
       }
       
       if (user.role === "concierge" || user.role === "admin") {
-        return res.status(501).json({ message: "Wkrótce dostępne - lista wszystkich dzieci" });
+        const allChildren = await storage.getAllChildren();
+        return res.json({ children: allChildren });
       }
       
       res.status(403).json({ message: "Brak uprawnień" });
@@ -620,6 +621,173 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Create consultation error:", error);
       res.status(500).json({ message: "Błąd podczas tworzenia konsultacji" });
+    }
+  });
+
+  // ==================== ADMIN ROUTES ====================
+  
+  // Get platform statistics
+  app.get("/api/admin/stats", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json({ stats });
+    } catch (error) {
+      console.error("Get admin stats error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania statystyk" });
+    }
+  });
+
+  // Get all users
+  app.get("/api/admin/users", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      const usersWithoutPasswords = allUsers.map(({ password, ...user }) => user);
+      res.json({ data: usersWithoutPasswords });
+    } catch (error) {
+      console.error("Get all users error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania użytkowników" });
+    }
+  });
+
+  // Get all parents with user info
+  app.get("/api/admin/parents", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allParents = await storage.getAllParents();
+      const parentsWithoutPasswords = allParents.map(parent => ({
+        ...parent,
+        user: { ...parent.user, password: undefined }
+      }));
+      res.json({ data: parentsWithoutPasswords });
+    } catch (error) {
+      console.error("Get all parents error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania rodziców" });
+    }
+  });
+
+  // Get all children
+  app.get("/api/admin/children", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allChildren = await storage.getAllChildren();
+      res.json({ data: allChildren });
+    } catch (error) {
+      console.error("Get all children error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dzieci" });
+    }
+  });
+
+  // Get all specialists
+  app.get("/api/admin/specialists", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const specialists = await storage.getAllSpecialists();
+      const specialistsWithoutPasswords = specialists.map(({ password, ...user }) => user);
+      res.json({ data: specialistsWithoutPasswords });
+    } catch (error) {
+      console.error("Get all specialists error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania specjalistów" });
+    }
+  });
+
+  // Get all documents (for review queue)
+  app.get("/api/admin/documents", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allDocuments = await storage.getAllDocuments();
+      res.json({ data: allDocuments });
+    } catch (error) {
+      console.error("Get all documents error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentów" });
+    }
+  });
+
+  // Get all lab tests
+  app.get("/api/admin/lab-tests", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allLabTests = await storage.getAllLabTests();
+      res.json({ data: allLabTests });
+    } catch (error) {
+      console.error("Get all lab tests error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania testów laboratoryjnych" });
+    }
+  });
+
+  // Get all consultations
+  app.get("/api/admin/consultations", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allConsultations = await storage.getAllConsultations();
+      res.json({ data: allConsultations });
+    } catch (error) {
+      console.error("Get all consultations error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania konsultacji" });
+    }
+  });
+
+  // Get all specialist assignments
+  app.get("/api/admin/assignments", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const allAssignments = await storage.getAllAssignments();
+      res.json({ data: allAssignments });
+    } catch (error) {
+      console.error("Get all assignments error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania przypisań" });
+    }
+  });
+
+  // Create specialist assignment
+  app.post("/api/admin/assignments", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as Express.User;
+      const { childId, specialistId, role, notes } = req.body;
+
+      if (!childId || !specialistId) {
+        return res.status(400).json({ message: "Wymagane: childId i specialistId" });
+      }
+
+      const assignment = await storage.createAssignment({
+        childId,
+        specialistId,
+        assignedBy: user.id,
+        role: role || "primary",
+        isActive: true,
+        notes: notes || null,
+      });
+
+      res.status(201).json({ data: assignment });
+    } catch (error) {
+      console.error("Create assignment error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia przypisania" });
+    }
+  });
+
+  // Update assignment
+  app.put("/api/admin/assignments/:id", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const assignmentId = parseInt(req.params.id);
+      const assignment = await storage.updateAssignment(assignmentId, req.body);
+
+      if (!assignment) {
+        return res.status(404).json({ message: "Przypisanie nie znalezione" });
+      }
+
+      res.json({ data: assignment });
+    } catch (error) {
+      console.error("Update assignment error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji przypisania" });
+    }
+  });
+
+  // Delete assignment
+  app.delete("/api/admin/assignments/:id", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const assignmentId = parseInt(req.params.id);
+      const deleted = await storage.deleteAssignment(assignmentId);
+
+      if (!deleted) {
+        return res.status(404).json({ message: "Przypisanie nie znalezione" });
+      }
+
+      res.json({ message: "Przypisanie usunięte" });
+    } catch (error) {
+      console.error("Delete assignment error:", error);
+      res.status(500).json({ message: "Błąd podczas usuwania przypisania" });
     }
   });
 

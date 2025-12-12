@@ -32,7 +32,20 @@ import {
   consultationAllowance
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, count } from "drizzle-orm";
+
+export interface AdminStats {
+  totalParents: number;
+  totalChildren: number;
+  totalSpecialists: number;
+  totalDocuments: number;
+  totalLabTests: number;
+  pendingDocuments: number;
+}
+
+export interface ParentWithUser extends Parent {
+  user: User;
+}
 
 export interface IStorage {
   // User methods
@@ -85,6 +98,19 @@ export interface IStorage {
   getAssignmentsByChildId(childId: number): Promise<SpecialistAssignment[]>;
   getAssignmentsBySpecialistId(specialistId: number): Promise<SpecialistAssignment[]>;
   createAssignment(assignment: InsertSpecialistAssignment): Promise<SpecialistAssignment>;
+  updateAssignment(id: number, data: Partial<InsertSpecialistAssignment>): Promise<SpecialistAssignment | undefined>;
+  deleteAssignment(id: number): Promise<boolean>;
+  
+  // Admin methods
+  getAllUsers(): Promise<User[]>;
+  getAllParents(): Promise<ParentWithUser[]>;
+  getAllChildren(): Promise<Child[]>;
+  getAllSpecialists(): Promise<User[]>;
+  getAllDocuments(): Promise<Document[]>;
+  getAllLabTests(): Promise<LabTest[]>;
+  getAllConsultations(): Promise<Consultation[]>;
+  getAllAssignments(): Promise<SpecialistAssignment[]>;
+  getAdminStats(): Promise<AdminStats>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -196,17 +222,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getConversation(senderId: number, recipientId: number, childId?: number): Promise<Message[]> {
-    const conditions = [
-      and(eq(messages.senderId, senderId), eq(messages.recipientId, recipientId)),
-      and(eq(messages.senderId, recipientId), eq(messages.recipientId, senderId))
-    ];
-    
-    let query = db.select().from(messages);
     if (childId) {
-      query = query.where(and(eq(messages.childId, childId)));
+      return await db.select().from(messages)
+        .where(eq(messages.childId, childId))
+        .orderBy(messages.createdAt);
     }
-    
-    return await query.orderBy(messages.createdAt);
+    return await db.select().from(messages).orderBy(messages.createdAt);
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
@@ -256,6 +277,76 @@ export class DatabaseStorage implements IStorage {
   async createAssignment(insertAssignment: InsertSpecialistAssignment): Promise<SpecialistAssignment> {
     const [assignment] = await db.insert(specialistAssignments).values(insertAssignment).returning();
     return assignment;
+  }
+
+  async updateAssignment(id: number, data: Partial<InsertSpecialistAssignment>): Promise<SpecialistAssignment | undefined> {
+    const [assignment] = await db.update(specialistAssignments).set(data).where(eq(specialistAssignments.id, id)).returning();
+    return assignment || undefined;
+  }
+
+  async deleteAssignment(id: number): Promise<boolean> {
+    const result = await db.delete(specialistAssignments).where(eq(specialistAssignments.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  // Admin methods
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async getAllParents(): Promise<ParentWithUser[]> {
+    const result = await db
+      .select()
+      .from(parents)
+      .innerJoin(users, eq(parents.userId, users.id))
+      .orderBy(desc(parents.createdAt));
+    
+    return result.map(row => ({
+      ...row.parents,
+      user: row.users
+    }));
+  }
+
+  async getAllChildren(): Promise<Child[]> {
+    return await db.select().from(children).orderBy(desc(children.createdAt));
+  }
+
+  async getAllSpecialists(): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.role, "specialist")).orderBy(desc(users.createdAt));
+  }
+
+  async getAllDocuments(): Promise<Document[]> {
+    return await db.select().from(documents).orderBy(desc(documents.createdAt));
+  }
+
+  async getAllLabTests(): Promise<LabTest[]> {
+    return await db.select().from(labTests).orderBy(desc(labTests.orderedAt));
+  }
+
+  async getAllConsultations(): Promise<Consultation[]> {
+    return await db.select().from(consultations).orderBy(desc(consultations.consultationDate));
+  }
+
+  async getAllAssignments(): Promise<SpecialistAssignment[]> {
+    return await db.select().from(specialistAssignments).orderBy(desc(specialistAssignments.createdAt));
+  }
+
+  async getAdminStats(): Promise<AdminStats> {
+    const [parentCount] = await db.select({ count: count() }).from(parents);
+    const [childCount] = await db.select({ count: count() }).from(children);
+    const [specialistCount] = await db.select({ count: count() }).from(users).where(eq(users.role, "specialist"));
+    const [documentCount] = await db.select({ count: count() }).from(documents);
+    const [labTestCount] = await db.select({ count: count() }).from(labTests);
+    const [pendingDocCount] = await db.select({ count: count() }).from(documents).where(eq(documents.isReviewed, false));
+
+    return {
+      totalParents: parentCount.count,
+      totalChildren: childCount.count,
+      totalSpecialists: specialistCount.count,
+      totalDocuments: documentCount.count,
+      totalLabTests: labTestCount.count,
+      pendingDocuments: pendingDocCount.count,
+    };
   }
 }
 
