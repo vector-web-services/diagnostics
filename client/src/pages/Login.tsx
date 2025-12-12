@@ -20,6 +20,9 @@ export default function Login() {
   const [specialistEmail, setSpecialistEmail] = useState('');
   const [specialistPassword, setSpecialistPassword] = useState('');
   
+  const [conciergeEmail, setConciergeEmail] = useState('');
+  const [conciergePassword, setConciergePassword] = useState('');
+  
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
 
@@ -66,9 +69,10 @@ export default function Login() {
             )}
             
             <Tabs defaultValue="parent" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsList className="grid w-full grid-cols-3 mb-6">
                 <TabsTrigger value="parent">Rodzic</TabsTrigger>
                 <TabsTrigger value="specialist">Specjalista</TabsTrigger>
+                <TabsTrigger value="concierge">Concierge</TabsTrigger>
               </TabsList>
               
               <TabsContent value="parent">
@@ -135,6 +139,40 @@ export default function Login() {
                     data-testid="btn-login-specialist"
                   >
                      {isLoggingIn ? "Logowanie..." : "Zaloguj jako Specjalista"}
+                  </Button>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="concierge">
+                <form onSubmit={(e) => { e.preventDefault(); handleLogin(conciergeEmail, conciergePassword); }} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email-concierge">Email</Label>
+                    <Input 
+                      id="email-concierge" 
+                      type="email"
+                      placeholder="concierge@portal.com" 
+                      value={conciergeEmail}
+                      onChange={(e) => setConciergeEmail(e.target.value)}
+                      data-testid="input-email-concierge"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password-concierge">Hasło</Label>
+                    <Input 
+                      id="password-concierge" 
+                      type="password" 
+                      value={conciergePassword}
+                      onChange={(e) => setConciergePassword(e.target.value)}
+                      data-testid="input-password-concierge"
+                    />
+                  </div>
+                  <Button 
+                    type="submit"
+                    className="w-full" 
+                    disabled={isLoggingIn}
+                    data-testid="btn-login-concierge"
+                  >
+                     {isLoggingIn ? "Logowanie..." : "Zaloguj jako Concierge"}
                   </Button>
                 </form>
               </TabsContent>
