@@ -260,6 +260,21 @@ export async function registerRoutes(
     }
   });
 
+  // Get assigned children for specialist
+  app.get("/api/specialist/children", requireRole("specialist"), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as Express.User;
+      const assignments = await storage.getAssignmentsBySpecialistId(user.id);
+      const childIds = assignments.map(a => a.childId);
+      const allChildren = await storage.getAllChildren();
+      const assignedChildren = allChildren.filter(c => childIds.includes(c.id));
+      res.json({ children: assignedChildren });
+    } catch (error) {
+      console.error("Get specialist children error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania pacjentów" });
+    }
+  });
+
   // ==================== DOCUMENT ROUTES ====================
   
   // Helper function to check child access

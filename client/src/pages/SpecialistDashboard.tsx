@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { pl } from 'date-fns/locale';
 import { 
   Users, 
   Search, 
   Filter, 
   MoreHorizontal,
   FileText,
-  FlaskConical,
-  Calendar
+  Calendar,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -16,15 +19,33 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import Layout from '@/components/layout/Layout';
-import { MOCK_CHILDREN } from '@/lib/mockData';
+import { api, type Child } from '@/lib/api';
+import { useRequireAuth } from '@/hooks/useAuth';
 
 export default function SpecialistDashboard() {
+  useRequireAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredPatients = MOCK_CHILDREN.filter(child => 
+  const { data, isLoading } = useQuery({
+    queryKey: ['specialist-children'],
+    queryFn: () => api.getSpecialistChildren(),
+  });
+
+  const children = data?.children ?? [];
+
+  const filteredPatients = children.filter((child: Child) => 
     child.firstName.toLowerCase().includes(searchQuery.toLowerCase()) || 
     child.lastName.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const formatDateOfBirth = (dateOfBirth: string | null | undefined) => {
+    if (!dateOfBirth) return 'Brak danych';
+    try {
+      return format(new Date(dateOfBirth), 'd MMMM yyyy', { locale: pl });
+    } catch {
+      return dateOfBirth;
+    }
+  };
 
   return (
     <Layout currentRole="specialist">
@@ -39,7 +60,6 @@ export default function SpecialistDashboard() {
           </Button>
         </div>
 
-        {/* Stats Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -47,7 +67,7 @@ export default function SpecialistDashboard() {
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{filteredPatients.length}</div>
+              <div className="text-2xl font-bold">{children.length}</div>
               <p className="text-xs text-muted-foreground">+2 od zeszłego miesiąca</p>
             </CardContent>
           </Card>
@@ -73,7 +93,6 @@ export default function SpecialistDashboard() {
           </Card>
         </div>
 
-        {/* Patient List */}
         <Card className="border-muted">
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -98,58 +117,68 @@ export default function SpecialistDashboard() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Pacjent</TableHead>
-                  <TableHead>Etap</TableHead>
-                  <TableHead>Diagnoza</TableHead>
-                  <TableHead>Ostatnia Aktywność</TableHead>
-                  <TableHead className="text-right">Akcje</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPatients.map((child) => (
-                  <TableRow key={child.id} className="cursor-pointer hover:bg-muted/30">
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9">
-                          <AvatarImage src={child.avatar} />
-                          <AvatarFallback>{child.firstName[0]}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">{child.firstName} {child.lastName}</div>
-                          <div className="text-xs text-muted-foreground">Ur.: {child.dob}</div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20">
-                        {child.stage}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{child.diagnosis}</TableCell>
-                    <TableCell className="text-muted-foreground text-sm">
-                      Wyniki badań przesłane 2 dni temu
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>Zobacz Panel</DropdownMenuItem>
-                          <DropdownMenuItem>Zleć Badanie</DropdownMenuItem>
-                          <DropdownMenuItem>Umów Konsultację</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+            {isLoading ? (
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : filteredPatients.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                {searchQuery ? 'Nie znaleziono pacjentów pasujących do wyszukiwania' : 'Brak przypisanych pacjentów'}
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Pacjent</TableHead>
+                    <TableHead>Etap</TableHead>
+                    <TableHead>Diagnoza</TableHead>
+                    <TableHead>Ostatnia Aktywność</TableHead>
+                    <TableHead className="text-right">Akcje</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredPatients.map((child: Child) => (
+                    <TableRow key={child.id} className="cursor-pointer hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9">
+                            <AvatarImage src={child.avatar || undefined} />
+                            <AvatarFallback>{child.firstName[0]}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-medium">{child.firstName} {child.lastName}</div>
+                            <div className="text-xs text-muted-foreground">Ur.: {formatDateOfBirth(child.dateOfBirth)}</div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20">
+                          {child.stage || 'Initial'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{child.diagnosis || 'W trakcie diagnozy'}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        Wyniki badań przesłane 2 dni temu
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>Zobacz Panel</DropdownMenuItem>
+                            <DropdownMenuItem>Zleć Badanie</DropdownMenuItem>
+                            <DropdownMenuItem>Umów Konsultację</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       </div>

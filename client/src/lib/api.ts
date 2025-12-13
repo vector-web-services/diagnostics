@@ -218,6 +218,13 @@ export const api = {
     });
     return handleResponse<{ message: string }>(response);
   },
+
+  async getSpecialistChildren() {
+    const response = await fetch(`${API_BASE}/specialist/children`, {
+      credentials: "include",
+    });
+    return handleResponse<{ children: Child[] }>(response);
+  },
 };
 
 export interface User {
