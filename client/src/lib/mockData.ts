@@ -59,6 +59,13 @@ export const MOCK_USERS: User[] = [
     avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=150'
   },
   {
+    id: 'co1',
+    name: 'Concierge User',
+    email: 'concierge@portal.com',
+    role: 'concierge',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150'
+  },
+  {
     id: 'a1',
     name: 'Admin User',
     email: 'admin@portal.com',
