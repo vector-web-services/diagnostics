@@ -14,10 +14,19 @@ import {
   UserCheck,
   Settings,
   RefreshCw,
-  Save
+  Save,
+  Download
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -91,6 +100,112 @@ export default function AdminDashboard() {
     else if (value === 'parents' || value === 'children' || value === 'specialists' || value === 'assignments' || value === 'documents') setLocation('/admin/users');
     else if (value === 'catalog') setLocation('/admin/catalog');
     else if (value === 'settings') setLocation('/admin/settings');
+  };
+
+  const convertToCSV = (data: Record<string, unknown>[], headers: { key: string; label: string }[]): string => {
+    const headerRow = headers.map(h => `"${h.label}"`).join(',');
+    const rows = data.map(item => 
+      headers.map(h => {
+        const value = item[h.key];
+        const stringValue = value === null || value === undefined ? '' : String(value);
+        return `"${stringValue.replace(/"/g, '""')}"`;
+      }).join(',')
+    );
+    return [headerRow, ...rows].join('\n');
+  };
+
+  const downloadCSV = (csvContent: string, filename: string) => {
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportParents = () => {
+    const headers = [
+      { key: 'name', label: 'Imię i Nazwisko' },
+      { key: 'email', label: 'Email' },
+      { key: 'phone', label: 'Telefon' },
+      { key: 'city', label: 'Miasto' },
+      { key: 'portalAccess', label: 'Dostęp do Portalu' },
+    ];
+    const data = parents.map((item: ParentWithUser) => ({
+      name: item.user.name,
+      email: item.user.email,
+      phone: item.parent.phone || '-',
+      city: item.parent.city || '-',
+      portalAccess: item.parent.portalAccessGranted ? 'Aktywny' : 'Nieaktywny',
+    }));
+    const csv = convertToCSV(data, headers);
+    downloadCSV(csv, 'rodzice.csv');
+  };
+
+  const exportChildren = () => {
+    const headers = [
+      { key: 'firstName', label: 'Imię' },
+      { key: 'lastName', label: 'Nazwisko' },
+      { key: 'dateOfBirth', label: 'Data Urodzenia' },
+      { key: 'diagnosis', label: 'Diagnoza' },
+      { key: 'stage', label: 'Etap' },
+    ];
+    const stageLabels: Record<string, string> = {
+      'Initial': 'Początkowy',
+      'Assessment': 'Ocena',
+      'Treatment': 'Leczenie',
+      'Follow-up': 'Kontrola',
+    };
+    const data = children.map((child: Child) => ({
+      firstName: child.firstName,
+      lastName: child.lastName,
+      dateOfBirth: child.dateOfBirth || '-',
+      diagnosis: child.diagnosis || '-',
+      stage: child.stage ? (stageLabels[child.stage] || child.stage) : '-',
+    }));
+    const csv = convertToCSV(data, headers);
+    downloadCSV(csv, 'dzieci.csv');
+  };
+
+  const exportSpecialists = () => {
+    const headers = [
+      { key: 'name', label: 'Imię i Nazwisko' },
+      { key: 'email', label: 'Email' },
+      { key: 'specialty', label: 'Specjalność' },
+      { key: 'phone', label: 'Telefon' },
+      { key: 'clinic', label: 'Klinika' },
+    ];
+    const data = specialists.map((item: SpecialistWithProfile) => ({
+      name: item.user.name,
+      email: item.user.email,
+      specialty: item.profile?.specialty || '-',
+      phone: item.profile?.phone || '-',
+      clinic: item.profile?.clinicName || '-',
+    }));
+    const csv = convertToCSV(data, headers);
+    downloadCSV(csv, 'specjalisci.csv');
+  };
+
+  const exportDocuments = () => {
+    const headers = [
+      { key: 'id', label: 'ID' },
+      { key: 'fileName', label: 'Nazwa Pliku' },
+      { key: 'category', label: 'Kategoria' },
+      { key: 'createdAt', label: 'Data Utworzenia' },
+    ];
+    const data = documents.map((doc: Document) => ({
+      id: doc.id,
+      fileName: doc.originalName || doc.fileName,
+      category: doc.category || '-',
+      createdAt: doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('pl-PL') : '-',
+    }));
+    const csv = convertToCSV(data, headers);
+    downloadCSV(csv, 'dokumenty.csv');
   };
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
@@ -246,7 +361,29 @@ export default function AdminDashboard() {
             <p className="text-muted-foreground mt-1">Zarządzanie platformą diagnostyczną</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" data-testid="button-export-reports">Eksportuj Raporty</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-2" data-testid="button-export-reports">
+                  <Download className="h-4 w-4" /> Eksportuj Raporty
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Wybierz dane do eksportu</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={exportParents} data-testid="menu-item-export-parents">
+                  <Users className="h-4 w-4 mr-2" /> Rodzice
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={exportChildren} data-testid="menu-item-export-children">
+                  <Baby className="h-4 w-4 mr-2" /> Dzieci
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={exportSpecialists} data-testid="menu-item-export-specialists">
+                  <UserCheck className="h-4 w-4 mr-2" /> Specjaliści
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={exportDocuments} data-testid="menu-item-export-documents">
+                  <FileText className="h-4 w-4 mr-2" /> Dokumenty
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Dialog open={addUserDialogOpen} onOpenChange={setAddUserDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="gap-2" data-testid="button-add-user">
