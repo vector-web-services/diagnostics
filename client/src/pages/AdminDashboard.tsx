@@ -22,8 +22,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import Layout from '@/components/layout/Layout';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 
@@ -61,6 +63,11 @@ export default function AdminDashboard() {
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [syncResult, setSyncResult] = useState<{ syncedCount: number; deactivatedCount: number } | null>(null);
+  const [addUserDialogOpen, setAddUserDialogOpen] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserRole, setNewUserRole] = useState<string>('');
 
   // Map URL paths to tab values
   const getTabFromPath = () => {
@@ -164,6 +171,20 @@ export default function AdminDashboard() {
     },
   });
 
+  const createAdminUserMutation = useMutation({
+    mutationFn: (data: { email: string; password: string; name: string; role: string }) => api.createAdminUser(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminParents'] });
+      queryClient.invalidateQueries({ queryKey: ['adminSpecialists'] });
+      queryClient.invalidateQueries({ queryKey: ['adminStats'] });
+      setAddUserDialogOpen(false);
+      setNewUserEmail('');
+      setNewUserPassword('');
+      setNewUserName('');
+      setNewUserRole('');
+    },
+  });
+
   const stats = statsData?.stats;
   const parents = parentsData?.data || [];
   const children = childrenData?.data || [];
@@ -226,9 +247,101 @@ export default function AdminDashboard() {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" data-testid="button-export-reports">Eksportuj Raporty</Button>
-            <Button className="gap-2" data-testid="button-add-user">
-              <UserPlus className="h-4 w-4" /> Dodaj Użytkownika
-            </Button>
+            <Dialog open={addUserDialogOpen} onOpenChange={setAddUserDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2" data-testid="button-add-user">
+                  <UserPlus className="h-4 w-4" /> Dodaj Użytkownika
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle>Dodaj Nowego Użytkownika</DialogTitle>
+                  <DialogDescription>
+                    Wypełnij formularz, aby utworzyć nowego użytkownika w systemie.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="newUserName">Imię i Nazwisko</Label>
+                    <Input
+                      id="newUserName"
+                      data-testid="input-new-user-name"
+                      value={newUserName}
+                      onChange={(e) => setNewUserName(e.target.value)}
+                      placeholder="Jan Kowalski"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="newUserEmail">Email</Label>
+                    <Input
+                      id="newUserEmail"
+                      type="email"
+                      data-testid="input-new-user-email"
+                      value={newUserEmail}
+                      onChange={(e) => setNewUserEmail(e.target.value)}
+                      placeholder="jan@example.com"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="newUserPassword">Hasło</Label>
+                    <Input
+                      id="newUserPassword"
+                      type="password"
+                      data-testid="input-new-user-password"
+                      value={newUserPassword}
+                      onChange={(e) => setNewUserPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="newUserRole">Rola</Label>
+                    <Select value={newUserRole} onValueChange={setNewUserRole}>
+                      <SelectTrigger id="newUserRole" data-testid="select-new-user-role">
+                        <SelectValue placeholder="Wybierz rolę" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="parent">Rodzic</SelectItem>
+                        <SelectItem value="specialist">Specjalista</SelectItem>
+                        <SelectItem value="concierge">Concierge</SelectItem>
+                        <SelectItem value="admin">Administrator</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => setAddUserDialogOpen(false)}
+                    data-testid="button-cancel-add-user"
+                  >
+                    Anuluj
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (newUserEmail && newUserPassword && newUserName && newUserRole) {
+                        createAdminUserMutation.mutate({
+                          email: newUserEmail,
+                          password: newUserPassword,
+                          name: newUserName,
+                          role: newUserRole,
+                        });
+                      }
+                    }}
+                    disabled={!newUserEmail || !newUserPassword || !newUserName || !newUserRole || createAdminUserMutation.isPending}
+                    data-testid="button-confirm-add-user"
+                  >
+                    {createAdminUserMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Tworzenie...
+                      </>
+                    ) : (
+                      'Dodaj Użytkownika'
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 

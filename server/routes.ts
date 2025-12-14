@@ -683,6 +683,48 @@ export async function registerRoutes(
     }
   });
 
+  // Create new user (admin only)
+  app.post("/api/admin/users", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { email, password, name, role } = req.body;
+
+      if (!email || !password || !name || !role) {
+        return res.status(400).json({ message: "Wymagane pola: email, password, name, role" });
+      }
+
+      const validRoles = ["parent", "specialist", "concierge", "admin"];
+      if (!validRoles.includes(role)) {
+        return res.status(400).json({ message: "Nieprawidłowa rola użytkownika" });
+      }
+
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Użytkownik z tym adresem email już istnieje" });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({
+        email,
+        password: hashedPassword,
+        name,
+        role,
+      });
+
+      if (role === "parent") {
+        await storage.createParent({
+          userId: user.id,
+          portalAccessGranted: true,
+        });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json({ user: userWithoutPassword });
+    } catch (error) {
+      console.error("Create user error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia użytkownika" });
+    }
+  });
+
   // Get all parents with user info
   app.get("/api/admin/parents", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
     try {

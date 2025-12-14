@@ -290,6 +290,16 @@ export const api = {
     });
     return handleResponse<{ catalog: LabTestCatalogItem[] }>(response);
   },
+
+  async createAdminUser(data: { email: string; password: string; name: string; role: string }) {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ user: User }>(response);
+  },
 };
 
 export interface User {
