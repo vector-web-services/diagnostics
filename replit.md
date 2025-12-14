@@ -121,3 +121,64 @@ The admin dashboard (`/admin`) provides comprehensive management capabilities:
 ### Lab Test Catalog
 - Sync with WooCommerce store
 - Manage test categories and pricing
+
+### SMTP Email Configuration
+- Configure SMTP settings (host, port, user, password, from email, secure mode)
+- Test email functionality to verify configuration
+- Stored in settings table for persistence
+
+### Logo Management
+- Upload custom logo image (PNG, JPG, GIF, WebP, SVG)
+- Logo displayed on login page, sidebar, and mobile header
+- Falls back to "ASD Diagnostyka" text when no logo is set
+- Logo included in email templates header
+
+## Email Notification System
+
+### Email Templates (server/emailTemplates.ts)
+All emails are in Polish with responsive HTML and plain text versions:
+
+**User Account Emails:**
+- `welcomeParentEmail` - Sent when admin creates parent account
+- `welcomeSpecialistEmail` - Sent when admin creates specialist account
+- `passwordResetEmail` - Password reset link
+
+**Communication Emails:**
+- `newMessageFromSpecialistEmail` - Specialist sends message to parent
+- `newMessageFromParentEmail` - Parent sends message to specialist
+- `newMessageFromConciergeEmail` - Concierge sends message to parent
+
+**Lab Test Emails:**
+- `labTestAssignedEmail` - New lab test ordered
+- `labTestResultsReadyEmail` - Results available
+- `labTestPaymentReminderEmail` - Payment reminder
+
+**Clinical Emails:**
+- `specialistNotesAddedEmail` - New notes from specialist
+- `treatmentStageUpdatedEmail` - Stage changed (Initial/Assessment/Treatment/Follow-up)
+- `specialistAssignedEmail` - New specialist assigned to child
+
+**Consultation Emails:**
+- `consultationScheduledEmail` - Appointment scheduled
+- `consultationReminderEmail` - Upcoming appointment reminder
+- `consultationCancelledEmail` - Appointment cancelled
+
+**Document Emails:**
+- `documentUploadedEmail` - New document uploaded
+- `documentReviewedEmail` - Document reviewed
+
+**Support Emails:**
+- `supportRequestConfirmationEmail` - Contact form confirmation
+- `supportRequestAdminEmail` - Admin notification of support request
+- `adminAlertEmail` - System alerts
+
+### Email Triggers (Automatic)
+Emails are sent automatically when:
+1. Admin creates new user (welcome email with temporary password)
+2. Message is sent between users
+3. Lab test is ordered
+4. Consultation is scheduled
+5. Document is uploaded
+6. Specialist is assigned to child
+7. Treatment stage is changed
+8. Contact form is submitted
