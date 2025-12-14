@@ -5,20 +5,20 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/Login";
-import ParentDashboard from "@/pages/ParentDashboard";
-import SpecialistDashboard from "@/pages/SpecialistDashboard";
-import AdminDashboard from "@/pages/AdminDashboard";
+import { ParentOverview } from "@/roles/parent";
+import { SpecialistPatients } from "@/roles/specialist";
+import { AdminOverview } from "@/roles/admin";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Login} />
-      <Route path="/dashboard" component={ParentDashboard} />
-      <Route path="/dashboard/*" component={ParentDashboard} />
-      <Route path="/specialist" component={SpecialistDashboard} />
-      <Route path="/specialist/*" component={SpecialistDashboard} />
-      <Route path="/admin" component={AdminDashboard} />
-      <Route path="/admin/*" component={AdminDashboard} />
+      <Route path="/dashboard" component={ParentOverview} />
+      <Route path="/dashboard/*" component={ParentOverview} />
+      <Route path="/specialist" component={SpecialistPatients} />
+      <Route path="/specialist/*" component={SpecialistPatients} />
+      <Route path="/admin" component={AdminOverview} />
+      <Route path="/admin/*" component={AdminOverview} />
       <Route component={NotFound} />
     </Switch>
   );
