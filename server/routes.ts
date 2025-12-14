@@ -54,6 +54,21 @@ const contactFormSchema = z.object({
 import { upload, UPLOADS_PATH } from "./upload";
 import { createWooCommerceClient } from "./woocommerce";
 import { sendEmail, getSmtpConfig, testSmtpConnection } from "./email";
+import {
+  getBaseUrl,
+  welcomeParentEmail,
+  welcomeSpecialistEmail,
+  newMessageFromSpecialistEmail,
+  newMessageFromParentEmail,
+  newMessageFromConciergeEmail,
+  labTestAssignedEmail,
+  consultationScheduledEmail,
+  documentUploadedEmail,
+  specialistAssignedEmail,
+  treatmentStageUpdatedEmail,
+  supportRequestConfirmationEmail,
+  supportRequestAdminEmail,
+} from "./emailTemplates";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -297,7 +312,36 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Brak uprawnień" });
       }
 
+      const oldStage = child.stage;
       const updated = await storage.updateChild(childId, req.body);
+
+      if (req.body.stage && req.body.stage !== oldStage) {
+        try {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await treatmentStageUpdatedEmail(
+                parentUser.name,
+                childName,
+                req.body.stage,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        } catch (emailError) {
+          console.error("Error sending treatment stage update email:", emailError);
+        }
+      }
+
       res.json({ child: updated });
     } catch (error) {
       console.error("Update child error:", error);
@@ -437,6 +481,35 @@ export async function registerRoutes(
         category: category || "other",
         description: description || null,
       });
+
+      try {
+        const child = await storage.getChild(childIdNum);
+        if (child) {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await documentUploadedEmail(
+                parentUser.name,
+                user.name,
+                childName,
+                req.file.originalname,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending document uploaded email:", emailError);
+      }
 
       res.status(201).json({ document });
     } catch (error) {
@@ -589,6 +662,34 @@ export async function registerRoutes(
         orderedBy: user.id,
       });
 
+      try {
+        const child = await storage.getChild(parseInt(childId));
+        if (child) {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await labTestAssignedEmail(
+                parentUser.name,
+                childName,
+                labTest.testName,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending lab test assigned email:", emailError);
+      }
+
       res.status(201).json({ labTest });
     } catch (error) {
       console.error("Create lab test error:", error);
@@ -644,6 +745,75 @@ export async function registerRoutes(
         ...req.body,
         senderId: user.id,
       });
+
+      try {
+        if (childId && req.body.recipientId) {
+          const child = await storage.getChild(parseInt(childId));
+          const recipient = await storage.getUser(req.body.recipientId);
+          if (child && recipient) {
+            const childName = `${child.firstName} ${child.lastName}`;
+            const messagePreview = req.body.message?.substring(0, 100) || "";
+            const portalUrl = `${getBaseUrl()}/dashboard`;
+
+            if (user.role === "specialist") {
+              const parent = await storage.getParent(child.parentId);
+              if (parent) {
+                const parentUser = await storage.getUser(parent.userId);
+                if (parentUser) {
+                  const emailTemplate = await newMessageFromSpecialistEmail(
+                    parentUser.name,
+                    user.name,
+                    childName,
+                    messagePreview,
+                    portalUrl
+                  );
+                  await sendEmail({
+                    to: parentUser.email,
+                    subject: emailTemplate.subject,
+                    html: emailTemplate.html,
+                    text: emailTemplate.text,
+                  });
+                }
+              }
+            } else if (user.role === "parent") {
+              const emailTemplate = await newMessageFromParentEmail(
+                recipient.name,
+                user.name,
+                childName,
+                messagePreview,
+                portalUrl
+              );
+              await sendEmail({
+                to: recipient.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            } else if (user.role === "concierge") {
+              const parent = await storage.getParent(child.parentId);
+              if (parent) {
+                const parentUser = await storage.getUser(parent.userId);
+                if (parentUser) {
+                  const emailTemplate = await newMessageFromConciergeEmail(
+                    parentUser.name,
+                    user.name,
+                    messagePreview,
+                    portalUrl
+                  );
+                  await sendEmail({
+                    to: parentUser.email,
+                    subject: emailTemplate.subject,
+                    html: emailTemplate.html,
+                    text: emailTemplate.text,
+                  });
+                }
+              }
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending message notification email:", emailError);
+      }
 
       res.status(201).json({ message });
     } catch (error) {
@@ -741,6 +911,40 @@ export async function registerRoutes(
         scheduledBy: user.id,
       });
 
+      try {
+        const child = await storage.getChild(parseInt(childId));
+        if (child && req.body.specialistId && req.body.scheduledAt) {
+          const parent = await storage.getParent(child.parentId);
+          const specialist = await storage.getUser(req.body.specialistId);
+          if (parent && specialist) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const scheduledDate = new Date(req.body.scheduledAt);
+              const date = scheduledDate.toLocaleDateString('pl-PL');
+              const time = scheduledDate.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await consultationScheduledEmail(
+                parentUser.name,
+                childName,
+                specialist.name,
+                date,
+                time,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending consultation scheduled email:", emailError);
+      }
+
       res.status(201).json({ consultation });
     } catch (error) {
       console.error("Create consultation error:", error);
@@ -805,6 +1009,23 @@ export async function registerRoutes(
           userId: user.id,
           portalAccessGranted: true,
         });
+      }
+
+      if (role === "parent" || role === "specialist") {
+        try {
+          const loginUrl = `${getBaseUrl()}/login`;
+          const emailTemplate = role === "parent"
+            ? await welcomeParentEmail(name, email, password, loginUrl)
+            : await welcomeSpecialistEmail(name, email, password, loginUrl);
+          await sendEmail({
+            to: email,
+            subject: emailTemplate.subject,
+            html: emailTemplate.html,
+            text: emailTemplate.text,
+          });
+        } catch (emailError) {
+          console.error("Error sending welcome email:", emailError);
+        }
       }
 
       const { password: _, ...userWithoutPassword } = user;
@@ -1050,6 +1271,38 @@ export async function registerRoutes(
         notes: notes || null,
       });
 
+      try {
+        const child = await storage.getChild(childId);
+        const specialist = await storage.getUser(specialistId);
+        if (child && specialist) {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const specialistProfile = await storage.getSpecialistProfile(specialistId);
+              const specialty = specialistProfile?.specialty || "Specjalista";
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await specialistAssignedEmail(
+                parentUser.name,
+                childName,
+                specialist.name,
+                specialty,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending specialist assigned email:", emailError);
+      }
+
       res.status(201).json({ data: assignment });
     } catch (error) {
       console.error("Create assignment error:", error);
@@ -1161,6 +1414,8 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Dziecko nie znalezione" });
       }
 
+      const oldStage = child.stage;
+
       // Build update object only with non-empty provided fields
       const updateData: Record<string, unknown> = {};
       if (firstName && firstName.trim()) updateData.firstName = firstName;
@@ -1170,6 +1425,34 @@ export async function registerRoutes(
       if (stage !== undefined) updateData.stage = stage || child.stage;
 
       const updated = await storage.updateChild(childId, updateData);
+
+      if (stage && stage !== oldStage) {
+        try {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const childName = `${child.firstName} ${child.lastName}`;
+              const portalUrl = `${getBaseUrl()}/dashboard`;
+              const emailTemplate = await treatmentStageUpdatedEmail(
+                parentUser.name,
+                childName,
+                stage,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        } catch (emailError) {
+          console.error("Error sending treatment stage update email:", emailError);
+        }
+      }
+
       res.json({ child: updated });
     } catch (error) {
       console.error("Update child error:", error);
@@ -1652,8 +1935,34 @@ export async function registerRoutes(
         message: `Od: ${email}\n\n${message}`,
       });
 
-      // In production, you would send an email here
-      console.log(`Contact form submitted - To: ${supportEmail}, From: ${email}, Subject: ${subject}`);
+      try {
+        const confirmationTemplate = await supportRequestConfirmationEmail(
+          email,
+          subject || "Kontakt z portalu"
+        );
+        await sendEmail({
+          to: email,
+          subject: confirmationTemplate.subject,
+          html: confirmationTemplate.html,
+          text: confirmationTemplate.text,
+        });
+
+        const adminEmail = supportEmail || adminUser.email;
+        const adminTemplate = await supportRequestAdminEmail(
+          adminEmail,
+          email,
+          subject || "Kontakt z portalu",
+          message
+        );
+        await sendEmail({
+          to: adminEmail,
+          subject: adminTemplate.subject,
+          html: adminTemplate.html,
+          text: adminTemplate.text,
+        });
+      } catch (emailError) {
+        console.error("Error sending contact form emails:", emailError);
+      }
 
       res.status(201).json({ 
         message: "Wiadomość została wysłana",
