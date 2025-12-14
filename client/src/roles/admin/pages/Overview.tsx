@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem, type SpecialistWithProfile, type SmtpSettings } from '@/lib/api';
@@ -471,6 +471,18 @@ export default function AdminOverview() {
   const wooCategories = wooCategoriesData?.categories || [];
   const catalogTests = catalogData?.catalog || [];
   const labTestSettings = labTestSettingsData || { categoryIds: [], lastSyncAt: null };
+
+  const childrenMap = useMemo(() => {
+    const map = new Map<number, Child>();
+    children.forEach((child: Child) => map.set(child.id, child));
+    return map;
+  }, [children]);
+
+  const specialistsMap = useMemo(() => {
+    const map = new Map<number, SpecialistWithProfile>();
+    specialists.forEach((item: SpecialistWithProfile) => map.set(item.user.id, item));
+    return map;
+  }, [specialists]);
 
   const filteredCatalogTests = catalogTests.filter((test: LabTestCatalogItem) => {
     if (catalogFilter === 'all') return true;
@@ -1147,19 +1159,37 @@ export default function AdminOverview() {
                   <Table data-testid="table-assignments">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>ID Dziecka</TableHead>
-                        <TableHead>ID Specjalisty</TableHead>
+                        <TableHead>Dziecko</TableHead>
+                        <TableHead>Specjalista</TableHead>
                         <TableHead>Data Przypisania</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Akcje</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {assignments.map((assignment: SpecialistAssignment) => (
+                      {assignments.map((assignment: SpecialistAssignment) => {
+                        const child = childrenMap.get(assignment.childId);
+                        const specialist = specialistsMap.get(assignment.specialistId);
+                        return (
                         <TableRow key={assignment.id} data-testid={`row-assignment-${assignment.id}`}>
-                          <TableCell>{assignment.childId}</TableCell>
-                          <TableCell>{assignment.specialistId}</TableCell>
-                          <TableCell>{new Date(assignment.assignedAt).toLocaleDateString('pl-PL')}</TableCell>
+                          <TableCell className="font-medium">
+                            {child ? `${child.firstName} ${child.lastName}` : `ID: ${assignment.childId}`}
+                          </TableCell>
+                          <TableCell>
+                            {specialist ? (
+                              <div>
+                                <div>{specialist.user.name}</div>
+                                {specialist.profile?.specialty && (
+                                  <div className="text-sm text-muted-foreground">{specialist.profile.specialty}</div>
+                                )}
+                              </div>
+                            ) : `ID: ${assignment.specialistId}`}
+                          </TableCell>
+                          <TableCell>
+                            {assignment.assignedAt 
+                              ? new Date(assignment.assignedAt).toLocaleDateString('pl-PL')
+                              : '-'}
+                          </TableCell>
                           <TableCell>
                             <Badge variant={assignment.isActive ? 'default' : 'secondary'}>
                               {assignment.isActive ? 'Aktywne' : 'Nieaktywne'}
@@ -1177,7 +1207,8 @@ export default function AdminOverview() {
                             </Button>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 )}
