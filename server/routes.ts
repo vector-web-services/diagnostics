@@ -806,5 +806,214 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== PAYMENT / CHECKOUT ROUTES ====================
+  
+  // Get payments for a child
+  app.get("/api/children/:childId/payments", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const user = req.user as Express.User;
+
+      if (!await hasChildAccess(user, childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const payments = await storage.getPaymentsByChildId(childId);
+      res.json({ payments });
+    } catch (error) {
+      console.error("Get payments error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania płatności" });
+    }
+  });
+
+  // Create checkout session (generates WooCommerce checkout URL)
+  app.post("/api/checkout/create", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as Express.User;
+      const { childId, labTestId, productType, amount, returnUrlSuccess, returnUrlCancel } = req.body;
+
+      if (!childId) {
+        return res.status(400).json({ message: "Brak ID dziecka" });
+      }
+
+      const childIdNum = parseInt(childId);
+      if (!await hasChildAccess(user, childIdNum)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const wooBaseUrl = process.env.WOOCOMMERCE_STORE_URL;
+      const wooConsumerKey = process.env.WOOCOMMERCE_CONSUMER_KEY;
+      const wooConsumerSecret = process.env.WOOCOMMERCE_CONSUMER_SECRET;
+
+      if (!wooBaseUrl || !wooConsumerKey || !wooConsumerSecret) {
+        return res.status(500).json({ message: "Brak konfiguracji WooCommerce" });
+      }
+
+      let productName = "Portal ASD";
+      let productPrice = amount || "0";
+      let portalProductId = null;
+
+      if (labTestId) {
+        const labTest = await storage.getLabTestsByChildId(childIdNum);
+        const test = labTest.find(t => t.id === parseInt(labTestId));
+        if (test) {
+          productName = test.testName;
+          productPrice = test.price || "0";
+          portalProductId = `lab_test_${test.id}`;
+        }
+      }
+
+      const credentials = Buffer.from(`${wooConsumerKey}:${wooConsumerSecret}`).toString('base64');
+      
+      const orderData = {
+        payment_method: "bacs",
+        payment_method_title: "Portal Payment",
+        set_paid: false,
+        billing: {
+          email: user.email,
+          first_name: user.name.split(' ')[0] || user.name,
+          last_name: user.name.split(' ').slice(1).join(' ') || '',
+        },
+        line_items: [
+          {
+            name: productName,
+            quantity: 1,
+            total: productPrice.toString(),
+          }
+        ],
+        meta_data: [
+          { key: "portal_user_id", value: user.id.toString() },
+          { key: "portal_child_id", value: childId.toString() },
+          { key: "portal_lab_test_id", value: labTestId?.toString() || "" },
+          { key: "portal_product_type", value: productType || "lab_test" },
+        ]
+      };
+
+      const orderResponse = await fetch(`${wooBaseUrl}/wp-json/wc/v3/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Basic ${credentials}`,
+        },
+        body: JSON.stringify(orderData),
+      });
+
+      if (!orderResponse.ok) {
+        const errorText = await orderResponse.text();
+        console.error("WooCommerce order creation failed:", errorText);
+        return res.status(500).json({ message: "Błąd tworzenia zamówienia w WooCommerce" });
+      }
+
+      const wooOrder = await orderResponse.json() as { id: number; order_key: string };
+      const checkoutUrl = `${wooBaseUrl}/checkout/order-pay/${wooOrder.id}/?pay_for_order=true&key=${wooOrder.order_key}`;
+
+      const payment = await storage.createPayment({
+        wooOrderId: wooOrder.id.toString(),
+        userId: user.id,
+        childId: childIdNum,
+        labTestId: labTestId ? parseInt(labTestId) : null,
+        portalProductId,
+        productType: productType || "lab_test",
+        amount: productPrice.toString(),
+        currency: "PLN",
+        status: "pending",
+        checkoutUrl,
+        returnUrlSuccess: returnUrlSuccess || null,
+        returnUrlCancel: returnUrlCancel || null,
+      });
+
+      res.status(201).json({ payment, checkoutUrl });
+    } catch (error) {
+      console.error("Create checkout error:", error);
+      res.status(500).json({ message: "Błąd podczas tworzenia płatności" });
+    }
+  });
+
+  // WooCommerce webhook handler
+  app.post("/api/webhooks/woocommerce", async (req: Request, res: Response) => {
+    try {
+      const webhookSecret = process.env.WOOCOMMERCE_WEBHOOK_SECRET;
+      const signature = req.headers['x-wc-webhook-signature'] as string;
+
+      if (webhookSecret && signature) {
+        const crypto = await import('crypto');
+        const expectedSignature = crypto
+          .createHmac('sha256', webhookSecret)
+          .update(JSON.stringify(req.body))
+          .digest('base64');
+        
+        if (signature !== expectedSignature) {
+          console.error("Invalid webhook signature");
+          return res.status(401).json({ message: "Invalid signature" });
+        }
+      }
+
+      const { id: wooOrderId, status, date_paid } = req.body;
+
+      if (!wooOrderId) {
+        return res.status(400).json({ message: "Missing order ID" });
+      }
+
+      const payment = await storage.getPaymentByWooOrderId(wooOrderId.toString());
+      
+      if (!payment) {
+        console.log(`Payment not found for WooCommerce order ${wooOrderId}`);
+        return res.status(200).json({ message: "Order not tracked in portal" });
+      }
+
+      let portalStatus = payment.status;
+      let paidAt = null;
+
+      if (status === 'completed' || status === 'processing') {
+        portalStatus = 'completed';
+        paidAt = date_paid ? new Date(date_paid) : new Date();
+        
+        if (payment.labTestId) {
+          await storage.updateLabTest(payment.labTestId, { paymentStatus: 'Paid' });
+        }
+      } else if (status === 'failed' || status === 'cancelled') {
+        portalStatus = 'failed';
+      } else if (status === 'refunded') {
+        portalStatus = 'refunded';
+        
+        if (payment.labTestId) {
+          await storage.updateLabTest(payment.labTestId, { paymentStatus: 'Pending' });
+        }
+      }
+
+      await storage.updatePayment(payment.id, { 
+        status: portalStatus,
+        paidAt 
+      });
+
+      res.status(200).json({ message: "Webhook processed" });
+    } catch (error) {
+      console.error("Webhook processing error:", error);
+      res.status(500).json({ message: "Webhook processing failed" });
+    }
+  });
+
+  // Get payment by ID
+  app.get("/api/payments/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const paymentId = parseInt(req.params.id);
+      const payment = await storage.getPayment(paymentId);
+
+      if (!payment) {
+        return res.status(404).json({ message: "Płatność nie znaleziona" });
+      }
+
+      const user = req.user as Express.User;
+      if (!await hasChildAccess(user, payment.childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      res.json({ payment });
+    } catch (error) {
+      console.error("Get payment error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania płatności" });
+    }
+  });
+
   return httpServer;
 }
