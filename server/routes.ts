@@ -298,6 +298,52 @@ export async function registerRoutes(
     }
   });
 
+  // Upload child avatar
+  app.post("/api/children/:id/avatar", requireAuth, upload.single("avatar"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        if (req.file) fs.unlinkSync(req.file.path);
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const user = req.user as Express.User;
+      
+      if (user.role === "parent") {
+        const parent = await storage.getParentByUserId(user.id);
+        if (!parent || child.parentId !== parent.id) {
+          if (req.file) fs.unlinkSync(req.file.path);
+          return res.status(403).json({ message: "Brak uprawnień" });
+        }
+      } else if (user.role !== "concierge" && user.role !== "admin") {
+        if (req.file) fs.unlinkSync(req.file.path);
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "Brak pliku" });
+      }
+
+      // Delete old avatar if exists
+      if (child.avatar) {
+        const oldAvatarPath = path.join(UPLOADS_PATH, path.basename(child.avatar));
+        if (fs.existsSync(oldAvatarPath)) {
+          fs.unlinkSync(oldAvatarPath);
+        }
+      }
+
+      const avatarUrl = `/uploads/${req.file.filename}`;
+      const updated = await storage.updateChild(childId, { avatar: avatarUrl });
+      res.json({ child: updated });
+    } catch (error) {
+      console.error("Upload child avatar error:", error);
+      if (req.file) fs.unlinkSync(req.file.path);
+      res.status(500).json({ message: "Błąd podczas przesyłania zdjęcia" });
+    }
+  });
+
   // Get assigned children for specialist
   app.get("/api/specialist/children", requireRole("specialist"), async (req: Request, res: Response) => {
     try {

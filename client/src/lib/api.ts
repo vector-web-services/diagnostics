@@ -78,6 +78,27 @@ export const api = {
     return handleResponse<{ child: Child }>(response);
   },
 
+  async updateChild(childId: number, data: { firstName?: string; lastName?: string; dateOfBirth?: string }) {
+    const response = await fetch(`${API_BASE}/children/${childId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ child: Child }>(response);
+  },
+
+  async uploadChildAvatar(childId: number, file: File) {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const response = await fetch(`${API_BASE}/children/${childId}/avatar`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+    return handleResponse<{ child: Child }>(response);
+  },
+
   async getDocuments(childId: number) {
     const response = await fetch(`${API_BASE}/children/${childId}/documents`, {
       credentials: "include",

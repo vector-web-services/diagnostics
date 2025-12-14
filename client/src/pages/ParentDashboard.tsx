@@ -17,7 +17,9 @@ import {
   LogOut,
   Loader2,
   Users,
-  Info
+  Info,
+  Pencil,
+  Camera
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -90,6 +92,14 @@ export default function ParentDashboard() {
   const [newChildLastName, setNewChildLastName] = useState('');
   const [newChildDateOfBirth, setNewChildDateOfBirth] = useState('');
 
+  const [editChildDialogOpen, setEditChildDialogOpen] = useState(false);
+  const [editingChild, setEditingChild] = useState<Child | null>(null);
+  const [editChildFirstName, setEditChildFirstName] = useState('');
+  const [editChildLastName, setEditChildLastName] = useState('');
+  const [editChildDateOfBirth, setEditChildDateOfBirth] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+
   const createChildMutation = useMutation({
     mutationFn: (data: { firstName: string; lastName: string; dateOfBirth?: string }) => 
       api.createChild(data),
@@ -108,6 +118,42 @@ export default function ParentDashboard() {
       toast.error('Błąd podczas dodawania dziecka');
     },
   });
+
+  const updateChildMutation = useMutation({
+    mutationFn: async ({ childId, data, avatarFile, hasDataChanges }: { 
+      childId: number; 
+      data: { firstName?: string; lastName?: string; dateOfBirth?: string }; 
+      avatarFile?: File | null;
+      hasDataChanges: boolean;
+    }) => {
+      let result;
+      if (hasDataChanges) {
+        result = await api.updateChild(childId, data);
+      }
+      if (avatarFile) {
+        result = await api.uploadChildAvatar(childId, avatarFile);
+      }
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['children'] });
+      closeEditDialog();
+      toast.success('Dane dziecka zostały zaktualizowane');
+    },
+    onError: () => {
+      toast.error('Błąd podczas aktualizacji danych dziecka');
+    },
+  });
+
+  const closeEditDialog = () => {
+    setEditChildDialogOpen(false);
+    setEditingChild(null);
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setEditChildFirstName('');
+    setEditChildLastName('');
+    setEditChildDateOfBirth('');
+  };
 
   const getCurrentSection = () => {
     if (location === '/dashboard' || location === '/dashboard/') return 'overview';
@@ -211,6 +257,53 @@ export default function ParentDashboard() {
     }
   };
 
+  const openEditDialog = (child: Child) => {
+    setEditingChild(child);
+    setEditChildFirstName(child.firstName);
+    setEditChildLastName(child.lastName);
+    setEditChildDateOfBirth(child.dateOfBirth ? child.dateOfBirth.split('T')[0] : '');
+    setAvatarPreview(child.avatar || null);
+    setAvatarFile(null);
+    setEditChildDialogOpen(true);
+  };
+
+  const handleEditChild = () => {
+    if (editingChild && editChildFirstName.trim() && editChildLastName.trim()) {
+      const hasDataChanges = 
+        editChildFirstName.trim() !== editingChild.firstName ||
+        editChildLastName.trim() !== editingChild.lastName ||
+        (editChildDateOfBirth || '') !== (editingChild.dateOfBirth ? editingChild.dateOfBirth.split('T')[0] : '');
+      
+      if (!hasDataChanges && !avatarFile) {
+        closeEditDialog();
+        return;
+      }
+      
+      updateChildMutation.mutate({
+        childId: editingChild.id,
+        data: {
+          firstName: editChildFirstName.trim(),
+          lastName: editChildLastName.trim(),
+          dateOfBirth: editChildDateOfBirth || undefined,
+        },
+        avatarFile: avatarFile,
+        hasDataChanges: hasDataChanges,
+      });
+    }
+  };
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setAvatarFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const addChildDialog = (
     <Dialog open={addChildDialogOpen} onOpenChange={setAddChildDialogOpen}>
       <DialogContent className="sm:max-w-[425px]" data-testid="dialog-add-child">
@@ -272,6 +365,99 @@ export default function ParentDashboard() {
               </>
             ) : (
               'Dodaj'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const editChildDialog = (
+    <Dialog open={editChildDialogOpen} onOpenChange={(open) => !open && closeEditDialog()}>
+      <DialogContent className="sm:max-w-[425px]" data-testid="dialog-edit-child">
+        <DialogHeader>
+          <DialogTitle>Edytuj dane dziecka</DialogTitle>
+          <DialogDescription>
+            Zaktualizuj dane dziecka lub dodaj zdjęcie profilowe.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="flex justify-center">
+            <div className="relative">
+              <Avatar className="h-24 w-24 border-4 border-background shadow-lg">
+                <AvatarImage src={avatarPreview || undefined} />
+                <AvatarFallback className="text-2xl">
+                  {editChildFirstName ? editChildFirstName[0] : '?'}
+                </AvatarFallback>
+              </Avatar>
+              <label 
+                htmlFor="avatar-upload" 
+                className="absolute bottom-0 right-0 p-1.5 bg-primary text-primary-foreground rounded-full cursor-pointer hover:bg-primary/90 transition-colors"
+                data-testid="btn-avatar-upload"
+              >
+                <Camera className="h-4 w-4" />
+                <input
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                  data-testid="input-avatar-file"
+                />
+              </label>
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="editChildFirstName">Imię *</Label>
+            <Input
+              id="editChildFirstName"
+              data-testid="input-edit-child-firstname"
+              value={editChildFirstName}
+              onChange={(e) => setEditChildFirstName(e.target.value)}
+              placeholder="np. Jan"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="editChildLastName">Nazwisko *</Label>
+            <Input
+              id="editChildLastName"
+              data-testid="input-edit-child-lastname"
+              value={editChildLastName}
+              onChange={(e) => setEditChildLastName(e.target.value)}
+              placeholder="np. Kowalski"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="editChildDateOfBirth">Data urodzenia</Label>
+            <Input
+              id="editChildDateOfBirth"
+              type="date"
+              data-testid="input-edit-child-dob"
+              value={editChildDateOfBirth}
+              onChange={(e) => setEditChildDateOfBirth(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={closeEditDialog}
+            data-testid="btn-cancel-edit-child"
+          >
+            Anuluj
+          </Button>
+          <Button
+            onClick={handleEditChild}
+            disabled={updateChildMutation.isPending || !editChildFirstName.trim() || !editChildLastName.trim()}
+            data-testid="btn-save-edit-child"
+          >
+            {updateChildMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Zapisywanie...
+              </>
+            ) : (
+              'Zapisz'
             )}
           </Button>
         </DialogFooter>
@@ -378,6 +564,15 @@ export default function ParentDashboard() {
                           Etap: {translateCategory(activeChild.stage)}
                         </Badge>
                       )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditDialog(activeChild)}
+                        data-testid="btn-edit-child"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 text-sm">
                       <div>
@@ -786,6 +981,7 @@ export default function ParentDashboard() {
       </div>
 
       {addChildDialog}
+      {editChildDialog}
     </Layout>
   );
 }
