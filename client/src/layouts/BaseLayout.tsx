@@ -11,7 +11,8 @@ import {
   LogOut,
   Bell,
   Menu,
-  ChevronDown
+  ChevronDown,
+  UserCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ContactDialog from '@/components/ContactDialog';
@@ -47,6 +48,7 @@ export default function BaseLayout({ children, currentRole = 'parent' }: BaseLay
       setCurrentUser(newUser);
       if (role === 'parent') setLocation('/dashboard');
       else if (role === 'specialist') setLocation('/specialist');
+      else if (role === 'concierge') setLocation('/concierge');
       else if (role === 'admin') setLocation('/admin');
     }
   };
@@ -72,7 +74,11 @@ export default function BaseLayout({ children, currentRole = 'parent' }: BaseLay
       { icon: FlaskConical, label: 'Katalog Badań', href: '/admin/catalog' },
       { icon: Settings, label: 'Ustawienia', href: '/admin/settings' },
     ],
-    concierge: []
+    concierge: [
+      { icon: LayoutDashboard, label: 'Przegląd', href: '/concierge' },
+      { icon: Users, label: 'Użytkownicy', href: '/concierge/users' },
+      { icon: UserCheck, label: 'Przypisania', href: '/concierge/assignments' },
+    ]
   };
 
   const currentNav = navItems[currentUser.role as keyof typeof navItems] || navItems.parent;
@@ -148,6 +154,7 @@ export default function BaseLayout({ children, currentRole = 'parent' }: BaseLay
             <div className="font-medium text-muted-foreground">
               {currentUser.role === 'parent' && "Panel Rodzica"}
               {currentUser.role === 'specialist' && "Portal Specjalisty"}
+              {currentUser.role === 'concierge' && "Panel Concierge"}
               {currentUser.role === 'admin' && "Administracja"}
             </div>
             
@@ -167,6 +174,7 @@ export default function BaseLayout({ children, currentRole = 'parent' }: BaseLay
                       <div className="text-xs text-muted-foreground capitalize mt-1">
                         {currentUser.role === 'parent' ? 'Rodzic' : 
                          currentUser.role === 'specialist' ? 'Specjalista' : 
+                         currentUser.role === 'concierge' ? 'Concierge' :
                          currentUser.role === 'admin' ? 'Administrator' : currentUser.role}
                       </div>
                     </div>
@@ -185,6 +193,9 @@ export default function BaseLayout({ children, currentRole = 'parent' }: BaseLay
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleRoleChange('specialist')}>
                     Przełącz na Specjalistę
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleRoleChange('concierge')}>
+                    Przełącz na Concierge
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleRoleChange('admin')}>
                     Przełącz na Admina

@@ -8,6 +8,7 @@ import Login from "@/pages/Login";
 import { ParentOverview } from "@/roles/parent";
 import { SpecialistPatients } from "@/roles/specialist";
 import { AdminOverview } from "@/roles/admin";
+import { ConciergeOverview } from "@/roles/concierge";
 
 function Router() {
   return (
@@ -19,6 +20,8 @@ function Router() {
       <Route path="/specialist/*" component={SpecialistPatients} />
       <Route path="/admin" component={AdminOverview} />
       <Route path="/admin/*" component={AdminOverview} />
+      <Route path="/concierge" component={ConciergeOverview} />
+      <Route path="/concierge/*" component={ConciergeOverview} />
       <Route component={NotFound} />
     </Switch>
   );
