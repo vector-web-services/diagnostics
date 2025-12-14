@@ -70,7 +70,15 @@ export default function AdminDashboard() {
     return 'overview';
   };
 
+  const [activeTab, setActiveTab] = useState(getTabFromPath());
+
+  // Sync tab with URL changes (when sidebar is clicked)
+  useEffect(() => {
+    setActiveTab(getTabFromPath());
+  }, [location]);
+
   const handleTabChange = (value: string) => {
+    setActiveTab(value);
     // Update URL when tab changes
     if (value === 'overview') setLocation('/admin');
     else if (value === 'parents' || value === 'children' || value === 'specialists' || value === 'assignments' || value === 'documents') setLocation('/admin/users');
@@ -223,7 +231,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <Tabs defaultValue={getTabFromPath()} onValueChange={handleTabChange} className="space-y-6">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
           <TabsList className="grid w-full grid-cols-7" data-testid="tabs-admin">
             <TabsTrigger value="overview" data-testid="tab-overview">Przegląd</TabsTrigger>
             <TabsTrigger value="parents" data-testid="tab-parents">Rodzice</TabsTrigger>
