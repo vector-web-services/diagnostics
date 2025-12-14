@@ -448,6 +448,24 @@ export async function registerRoutes(
     }
   });
 
+  // Get catalog item by ID
+  app.get("/api/lab-tests/catalog/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const catalogId = parseInt(req.params.id);
+      const catalog = await storage.getActiveCatalogTests();
+      const item = catalog.find(c => c.id === catalogId);
+      
+      if (!item) {
+        return res.status(404).json({ message: "Test nie znaleziony w katalogu" });
+      }
+      
+      res.json({ item });
+    } catch (error) {
+      console.error("Get catalog item error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania testu" });
+    }
+  });
+
   // Get lab tests for a child
   app.get("/api/children/:childId/lab-tests", requireAuth, async (req: Request, res: Response) => {
     try {

@@ -106,6 +106,13 @@ export const api = {
     return handleResponse<{ catalog: LabTestCatalog[] }>(response);
   },
 
+  async getCatalogItem(catalogId: number) {
+    const response = await fetch(`${API_BASE}/lab-tests/catalog/${catalogId}`, {
+      credentials: "include",
+    });
+    return handleResponse<{ item: LabTestCatalog }>(response);
+  },
+
   async getMessages(childId: number) {
     const response = await fetch(`${API_BASE}/children/${childId}/messages`, {
       credentials: "include",
@@ -332,6 +339,7 @@ export interface Document {
 export interface LabTest {
   id: number;
   childId: number;
+  catalogId?: number | null;
   testName: string;
   testCode?: string | null;
   laboratory?: string | null;
@@ -349,6 +357,8 @@ export interface LabTestCatalog {
   description?: string | null;
   price?: string | null;
   laboratory?: string | null;
+  imageUrl?: string | null;
+  turnaroundDays?: number | null;
 }
 
 export interface Message {

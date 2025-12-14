@@ -16,7 +16,8 @@ import {
   Plus,
   LogOut,
   Loader2,
-  Users
+  Users,
+  Info
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -26,9 +27,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import Layout from '@/components/layout/Layout';
 import { useAuth, useRequireAuth } from '@/hooks/useAuth';
-import { api, Child, Document, LabTest, Timeline, Message } from '@/lib/api';
+import { api, Child, Document, LabTest, Timeline, Message, LabTestCatalog } from '@/lib/api';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
 
@@ -75,6 +77,10 @@ export default function ParentDashboard() {
   const { user, isLoading: authLoading, isAuthenticated } = useRequireAuth();
   const { logout, isLoggingOut } = useAuth();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+  const [selectedLabTest, setSelectedLabTest] = useState<LabTest | null>(null);
+  const [catalogDetails, setCatalogDetails] = useState<LabTestCatalog | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
   const getCurrentSection = () => {
     if (location === '/dashboard' || location === '/dashboard/') return 'overview';
@@ -137,6 +143,24 @@ export default function ParentDashboard() {
   const labTests = labTestsData?.labTests || [];
   const timeline = timelineData?.timeline || [];
   const messages = messagesData?.messages || [];
+
+  const handleShowDetails = async (labTest: LabTest) => {
+    setSelectedLabTest(labTest);
+    setDetailsDialogOpen(true);
+    setCatalogDetails(null);
+    
+    if (labTest.catalogId) {
+      setDetailsLoading(true);
+      try {
+        const response = await api.getCatalogItem(labTest.catalogId);
+        setCatalogDetails(response.item);
+      } catch (error) {
+        console.error("Error fetching catalog details:", error);
+      } finally {
+        setDetailsLoading(false);
+      }
+    }
+  };
 
   if (authLoading) {
     return <LoadingState />;
@@ -382,7 +406,7 @@ export default function ParentDashboard() {
                           </div>
                         </div>
                         
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2 md:gap-4">
                           <Badge variant="outline" className={`
                             ${lab.status === 'Completed' ? 'border-emerald-200 text-emerald-700 bg-emerald-50' :
                               lab.status === 'Booked' ? 'border-blue-200 text-blue-700 bg-blue-50' :
@@ -390,6 +414,16 @@ export default function ParentDashboard() {
                           `}>
                             {translateStatus(lab.status)}
                           </Badge>
+                          
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="gap-2"
+                            onClick={() => handleShowDetails(lab)}
+                            data-testid={`btn-lab-details-${lab.id}`}
+                          >
+                            <Info className="h-4 w-4" /> Szczegóły
+                          </Button>
                           
                           {lab.status === 'Pending' && lab.price && (
                             <Button size="sm" className="gap-2">
@@ -406,6 +440,57 @@ export default function ParentDashboard() {
                     ))}
                   </div>
                 )}
+
+                <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
+                  <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>{selectedLabTest?.testName}</DialogTitle>
+                      <DialogDescription>Szczegóły badania laboratoryjnego</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 pt-4">
+                      {detailsLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : catalogDetails ? (
+                        <>
+                          {catalogDetails.imageUrl && (
+                            <img 
+                              src={catalogDetails.imageUrl} 
+                              alt={catalogDetails.testName}
+                              className="w-full h-48 object-cover rounded-lg"
+                            />
+                          )}
+                          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ 
+                            __html: catalogDetails.description || '<p class="text-muted-foreground">Brak opisu dla tego badania.</p>' 
+                          }} />
+                          {catalogDetails.price && (
+                            <div className="flex items-center justify-between pt-4 border-t">
+                              <span className="text-muted-foreground">Cena:</span>
+                              <span className="font-semibold">{catalogDetails.price} PLN</span>
+                            </div>
+                          )}
+                          {catalogDetails.turnaroundDays && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-muted-foreground">Czas oczekiwania na wyniki:</span>
+                              <span className="font-semibold">{catalogDetails.turnaroundDays} dni</span>
+                            </div>
+                          )}
+                          {catalogDetails.laboratory && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-muted-foreground">Laboratorium:</span>
+                              <span className="font-semibold">{catalogDetails.laboratory}</span>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-muted-foreground text-center py-4">
+                          Szczegóły tego badania nie są dostępne w sklepie.
+                        </p>
+                      )}
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </div>
             )}
 
