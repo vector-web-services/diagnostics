@@ -151,6 +151,13 @@ export interface IStorage {
   getCatalogTestByWooProductId(wooProductId: string): Promise<LabTestCatalog | undefined>;
   upsertCatalogTest(test: InsertLabTestCatalog): Promise<LabTestCatalog>;
   deactivateMissingCatalogTests(activeWooProductIds: string[]): Promise<number>;
+  
+  // Child deletion methods (GDPR)
+  hasChildHistory(childId: number): Promise<{hasHistory: boolean; details: {documents: number; labTests: number; messages: number; timeline: number; consultations: number; assignments: number}}>;
+  deleteChildCompletely(childId: number): Promise<boolean>;
+  requestChildDeletion(childId: number, scheduledFor: Date): Promise<Child | undefined>;
+  cancelChildDeletion(childId: number): Promise<Child | undefined>;
+  deleteChild(childId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -530,6 +537,75 @@ export class DatabaseStorage implements IStorage {
       }
     }
     return deactivatedCount;
+  }
+
+  // Child deletion methods (GDPR)
+  async hasChildHistory(childId: number): Promise<{hasHistory: boolean; details: {documents: number; labTests: number; messages: number; timeline: number; consultations: number; assignments: number}}> {
+    const [docCount] = await db.select({ count: count() }).from(documents).where(eq(documents.childId, childId));
+    const [labCount] = await db.select({ count: count() }).from(labTests).where(eq(labTests.childId, childId));
+    const [msgCount] = await db.select({ count: count() }).from(messages).where(eq(messages.childId, childId));
+    const [timeCount] = await db.select({ count: count() }).from(timeline).where(eq(timeline.childId, childId));
+    const [consultCount] = await db.select({ count: count() }).from(consultations).where(eq(consultations.childId, childId));
+    const [assignCount] = await db.select({ count: count() }).from(specialistAssignments).where(eq(specialistAssignments.childId, childId));
+
+    const details = {
+      documents: docCount.count,
+      labTests: labCount.count,
+      messages: msgCount.count,
+      timeline: timeCount.count,
+      consultations: consultCount.count,
+      assignments: assignCount.count,
+    };
+
+    const hasHistory = Object.values(details).some(c => c > 0);
+    return { hasHistory, details };
+  }
+
+  async deleteChildCompletely(childId: number): Promise<boolean> {
+    // Delete all related records first (cascade)
+    await db.delete(specialistAssignments).where(eq(specialistAssignments.childId, childId));
+    await db.delete(consultations).where(eq(consultations.childId, childId));
+    await db.delete(timeline).where(eq(timeline.childId, childId));
+    await db.delete(messages).where(eq(messages.childId, childId));
+    await db.delete(labTests).where(eq(labTests.childId, childId));
+    await db.delete(documents).where(eq(documents.childId, childId));
+    await db.delete(consultationAllowance).where(eq(consultationAllowance.childId, childId));
+    await db.delete(payments).where(eq(payments.childId, childId));
+    
+    // Finally delete the child record
+    const result = await db.delete(children).where(eq(children.id, childId));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async requestChildDeletion(childId: number, scheduledFor: Date): Promise<Child | undefined> {
+    const [updated] = await db.update(children)
+      .set({
+        deletionRequestedAt: new Date(),
+        deletionScheduledFor: scheduledFor,
+        deletionStatus: 'scheduled',
+        updatedAt: new Date(),
+      })
+      .where(eq(children.id, childId))
+      .returning();
+    return updated || undefined;
+  }
+
+  async cancelChildDeletion(childId: number): Promise<Child | undefined> {
+    const [updated] = await db.update(children)
+      .set({
+        deletionRequestedAt: null,
+        deletionScheduledFor: null,
+        deletionStatus: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(children.id, childId))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteChild(childId: number): Promise<boolean> {
+    const result = await db.delete(children).where(eq(children.id, childId));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 }
 

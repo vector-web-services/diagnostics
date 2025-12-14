@@ -68,6 +68,9 @@ export const children = pgTable("children", {
   notes: text("notes"),
   stage: text("stage").default("Initial"), // Initial, Assessment, Treatment, Maintenance
   avatar: text("avatar"),
+  deletionRequestedAt: timestamp("deletion_requested_at"),
+  deletionScheduledFor: timestamp("deletion_scheduled_for"),
+  deletionStatus: text("deletion_status"), // 'pending', 'scheduled', 'cancelled'
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
