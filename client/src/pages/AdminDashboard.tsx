@@ -815,9 +815,9 @@ export default function AdminDashboard() {
                             <SelectValue placeholder="Wybierz specjalistę" />
                           </SelectTrigger>
                           <SelectContent>
-                            {specialists.map((specialist: User) => (
-                              <SelectItem key={specialist.id} value={specialist.id.toString()}>
-                                {specialist.name}
+                            {specialists.map((item: SpecialistWithProfile) => (
+                              <SelectItem key={item.user.id} value={item.user.id.toString()}>
+                                {item.user.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
