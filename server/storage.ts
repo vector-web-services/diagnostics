@@ -19,6 +19,8 @@ import {
   type InsertConsultation,
   type SpecialistAssignment,
   type InsertSpecialistAssignment,
+  type Payment,
+  type InsertPayment,
   users,
   parents,
   children,
@@ -29,7 +31,8 @@ import {
   timeline,
   consultations,
   specialistAssignments,
-  consultationAllowance
+  consultationAllowance,
+  payments
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count } from "drizzle-orm";
@@ -112,6 +115,14 @@ export interface IStorage {
   getAllConsultations(): Promise<Consultation[]>;
   getAllAssignments(): Promise<SpecialistAssignment[]>;
   getAdminStats(): Promise<AdminStats>;
+  
+  // Payment methods
+  getPaymentsByChildId(childId: number): Promise<Payment[]>;
+  getPaymentsByUserId(userId: number): Promise<Payment[]>;
+  getPayment(id: number): Promise<Payment | undefined>;
+  getPaymentByWooOrderId(wooOrderId: string): Promise<Payment | undefined>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -348,6 +359,35 @@ export class DatabaseStorage implements IStorage {
       totalLabTests: labTestCount.count,
       pendingDocuments: pendingDocCount.count,
     };
+  }
+
+  // Payment methods
+  async getPaymentsByChildId(childId: number): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.childId, childId)).orderBy(desc(payments.createdAt));
+  }
+
+  async getPaymentsByUserId(userId: number): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.userId, userId)).orderBy(desc(payments.createdAt));
+  }
+
+  async getPayment(id: number): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment || undefined;
+  }
+
+  async getPaymentByWooOrderId(wooOrderId: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.wooOrderId, wooOrderId));
+    return payment || undefined;
+  }
+
+  async createPayment(insertPayment: InsertPayment): Promise<Payment> {
+    const [payment] = await db.insert(payments).values(insertPayment).returning();
+    return payment;
+  }
+
+  async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined> {
+    const [payment] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
+    return payment || undefined;
   }
 }
 

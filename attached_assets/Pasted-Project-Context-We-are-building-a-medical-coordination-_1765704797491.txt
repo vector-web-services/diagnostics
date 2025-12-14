@@ -1,0 +1,265 @@
+Project Context
+
+We are building a medical coordination platform that connects parents with doctors.
+The React portal already exists and handles all medical workflows (patients, documents, specialist assignments).
+
+WordPress + WooCommerce will be used only for:
+
+public website (CMS)
+
+payments
+
+products (lab tests, packages, consultations)
+
+The goal is to integrate WooCommerce with the existing React portal so that:
+
+doctors assign lab tests in the portal
+
+parents are redirected to WooCommerce checkout
+
+after payment, the portal is updated automatically
+
+🎯 Objectives
+
+Integrate WooCommerce as the payment and product engine
+
+Keep all medical data inside the React portal backend
+
+Use WordPress as a headless commerce + CMS layer
+
+Ensure secure, reliable two-way sync between systems
+
+🧱 Architecture Overview
+
+Systems involved:
+
+WordPress (CMS + WooCommerce)
+
+React Portal (already built)
+
+Backend API (Node.js / PHP / other – already exists or to be extended)
+
+High-level flow:
+React Portal → Backend API → WooCommerce
+WooCommerce → Webhook → Backend API → React Portal
+
+🛠️ Tasks to Implement
+1️⃣ WordPress Setup (Minimal & Hardened)
+
+Install WordPress
+
+Install WooCommerce
+
+Disable unnecessary plugins
+
+Harden security (no medical data stored)
+
+WordPress responsibilities:
+
+Product catalog (lab tests, packages, consultations)
+
+Checkout & payments
+
+Order records
+
+Legal pages
+
+Emails (order confirmation)
+
+2️⃣ WooCommerce Product Model
+
+Create WooCommerce products with metadata linking them to portal entities.
+
+Each product MUST have:
+
+portal_product_id (string)
+
+product_type (lab_test / package / consultation)
+
+assigned_specialist_type (optional)
+
+requires_assignment (boolean)
+
+Products are managed only in WordPress admin.
+
+3️⃣ Backend API – WooCommerce Bridge
+
+Implement or extend backend API with the following endpoints:
+
+🔹 Create Checkout Session
+POST /api/checkout/create
+
+
+Input:
+
+user_id
+
+child_id
+
+portal_product_id
+
+return_url_success
+
+return_url_cancel
+
+Output:
+
+secure WooCommerce checkout URL
+
+4️⃣ React Portal Integration
+
+In the React portal:
+
+When a doctor assigns a lab test:
+
+Call /api/checkout/create
+
+Store pending payment status
+
+Redirect parent to WooCommerce checkout
+
+After payment:
+
+Redirect back to:
+/portal/payments/success?order_id=XXX
+
+Display:
+
+Pending payments
+
+Paid tests
+
+Failed payments
+
+5️⃣ WooCommerce Webhooks
+
+Configure WooCommerce webhooks:
+
+Events:
+
+order.completed
+
+order.failed
+
+order.refunded
+
+Webhook handler (backend API):
+
+POST /api/webhooks/woocommerce
+
+
+Webhook payload must:
+
+Verify signature
+
+Map order → portal_product_id
+
+Update portal database:
+
+payment_status
+
+unlock assigned test
+
+notify doctor & parent
+
+6️⃣ Order ↔ Portal Mapping Logic
+
+Create mapping table in backend:
+
+| Woo Order ID | Portal User ID | Child ID | Portal Product ID | Status |
+
+This table is the single source of truth for payments.
+
+7️⃣ Security Requirements
+
+Use API keys or JWT between systems
+
+Validate WooCommerce webhook signatures
+
+Never store medical documents in WordPress
+
+Do not expose WooCommerce admin endpoints to portal users
+
+8️⃣ Error Handling
+
+Implement graceful error handling for:
+
+payment failures
+
+abandoned checkouts
+
+webhook retries
+
+duplicate webhook calls
+
+React portal should show:
+
+clear status messages
+
+retry payment option
+
+support contact link
+
+9️⃣ Redirect & UX Rules
+
+Parent always starts & ends in React portal
+
+WordPress checkout opens in same or new tab
+
+After checkout → redirect back to portal
+
+No manual account creation in WordPress required
+
+🔟 Optional Enhancements (Phase 2)
+
+Auto-generate invoices
+
+Discount codes for packages
+
+Multi-currency support
+
+Subscription products (if needed later)
+
+🚫 Explicitly Out of Scope
+
+No medical logic in WordPress
+
+No patient profiles in WordPress
+
+No document uploads in WordPress
+
+No user management in WordPress
+
+No clinical decisions in WooCommerce
+
+✅ Definition of Done
+
+Doctor assigns test → parent can pay
+
+Payment completes → test unlocked in portal
+
+Payment fails → status reflected correctly
+
+No medical data leaks
+
+Fully automated, no manual admin steps
+
+🧠 Final Notes for Replit / Developer
+
+This is a medical coordination platform, not an e-commerce site.
+
+WordPress is used as:
+
+Commerce + CMS infrastructure only
+
+React portal remains the source of truth for:
+
+users
+
+children
+
+documents
+
+specialists
+
+treatment workflows

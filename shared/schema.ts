@@ -279,3 +279,31 @@ export const insertConsultationAllowanceSchema = createInsertSchema(consultation
 });
 export type InsertConsultationAllowance = z.infer<typeof insertConsultationAllowanceSchema>;
 export type ConsultationAllowance = typeof consultationAllowance.$inferSelect;
+
+// ==================== PAYMENTS TABLE ====================
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  wooOrderId: text("woo_order_id").unique(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  childId: integer("child_id").notNull().references(() => children.id),
+  labTestId: integer("lab_test_id").references(() => labTests.id),
+  portalProductId: text("portal_product_id"),
+  productType: text("product_type"),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
+  currency: text("currency").default("PLN"),
+  status: text("status").default("pending"),
+  checkoutUrl: text("checkout_url"),
+  returnUrlSuccess: text("return_url_success"),
+  returnUrlCancel: text("return_url_cancel"),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type Payment = typeof payments.$inferSelect;
