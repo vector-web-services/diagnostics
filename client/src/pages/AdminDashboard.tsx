@@ -757,7 +757,20 @@ export default function AdminDashboard() {
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <div className="space-y-4">
-                    <h4 className="text-sm font-medium">Kategorie WooCommerce</h4>
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-medium">Kategorie WooCommerce</h4>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => queryClient.invalidateQueries({ queryKey: ['wooCategories'] })}
+                        disabled={categoriesLoading}
+                        className="gap-1 h-7 px-2"
+                        data-testid="button-refresh-categories"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${categoriesLoading ? 'animate-spin' : ''}`} />
+                        Odśwież
+                      </Button>
+                    </div>
                     {categoriesLoading ? (
                       <LoadingSpinner />
                     ) : wooCategories.length === 0 ? (
