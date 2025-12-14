@@ -182,3 +182,4 @@ Emails are sent automatically when:
 6. Specialist is assigned to child
 7. Treatment stage is changed
 8. Contact form is submitted
+9. Document is reviewed/assessed by specialist (PUT /api/documents/:id/review)

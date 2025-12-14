@@ -64,6 +64,7 @@ import {
   labTestAssignedEmail,
   consultationScheduledEmail,
   documentUploadedEmail,
+  documentReviewedEmail,
   specialistAssignedEmail,
   treatmentStageUpdatedEmail,
   supportRequestConfirmationEmail,
@@ -595,6 +596,64 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Delete document error:", error);
       res.status(500).json({ message: "Błąd podczas usuwania dokumentu" });
+    }
+  });
+
+  // Mark document as reviewed (specialists only)
+  app.put("/api/documents/:id/review", requireRole("specialist"), async (req: Request, res: Response) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Dokument nie znaleziony" });
+      }
+
+      const user = req.user as Express.User;
+      if (!await hasChildAccess(user, document.childId)) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      // Update document as reviewed
+      const updated = await storage.updateDocument(documentId, {
+        isReviewed: true,
+        reviewedBy: user.id,
+        reviewedAt: new Date(),
+      });
+
+      // Send email notification to parent
+      try {
+        const child = await storage.getChild(document.childId);
+        if (child) {
+          const parent = await storage.getParent(child.parentId);
+          if (parent) {
+            const parentUser = await storage.getUser(parent.userId);
+            if (parentUser) {
+              const portalUrl = `${getBaseUrl()}/dashboard/documents`;
+              const emailTemplate = await documentReviewedEmail(
+                parentUser.name,
+                `${child.firstName} ${child.lastName}`,
+                document.originalName,
+                user.name,
+                portalUrl
+              );
+              await sendEmail({
+                to: parentUser.email,
+                subject: emailTemplate.subject,
+                html: emailTemplate.html,
+                text: emailTemplate.text,
+              });
+            }
+          }
+        }
+      } catch (emailError) {
+        console.error("Error sending document reviewed email:", emailError);
+      }
+
+      res.json({ document: updated });
+    } catch (error) {
+      console.error("Review document error:", error);
+      res.status(500).json({ message: "Błąd podczas oznaczania dokumentu jako przejrzany" });
     }
   });
 
