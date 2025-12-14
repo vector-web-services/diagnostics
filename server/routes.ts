@@ -932,6 +932,14 @@ export async function registerRoutes(
   // WooCommerce webhook handler
   app.post("/api/webhooks/woocommerce", async (req: Request, res: Response) => {
     try {
+      const webhookTopic = req.headers['x-wc-webhook-topic'] as string;
+      
+      // Handle WooCommerce ping/verification request
+      if (webhookTopic === 'action.woocommerce_webhook_ping' || !req.body || Object.keys(req.body).length === 0) {
+        console.log("WooCommerce webhook ping received - responding OK");
+        return res.status(200).json({ message: "Webhook ping successful" });
+      }
+
       const webhookSecret = process.env.WOOCOMMERCE_WEBHOOK_SECRET;
       const signature = req.headers['x-wc-webhook-signature'] as string;
 
