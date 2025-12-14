@@ -351,6 +351,145 @@ export async function registerRoutes(
     }
   });
 
+  // Check if child can be deleted immediately (no history)
+  app.get("/api/children/:id/can-delete", requireRole("parent"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const user = req.user as Express.User;
+      const parent = await storage.getParentByUserId(user.id);
+      if (!parent || child.parentId !== parent.id) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const historyResult = await storage.hasChildHistory(childId);
+      res.json({ 
+        canDeleteImmediately: !historyResult.hasHistory,
+        hasHistory: historyResult.hasHistory,
+        details: historyResult.details,
+        deletionStatus: child.deletionStatus,
+        deletionScheduledFor: child.deletionScheduledFor,
+      });
+    } catch (error) {
+      console.error("Check can delete error:", error);
+      res.status(500).json({ message: "Błąd podczas sprawdzania" });
+    }
+  });
+
+  // Delete child immediately (only if no history)
+  app.delete("/api/children/:id", requireRole("parent"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const user = req.user as Express.User;
+      const parent = await storage.getParentByUserId(user.id);
+      if (!parent || child.parentId !== parent.id) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      const historyResult = await storage.hasChildHistory(childId);
+      if (historyResult.hasHistory) {
+        return res.status(400).json({ 
+          message: "Nie można usunąć dziecka z historią. Użyj opcji 'Wnioskuj o usunięcie'.",
+          hasHistory: true,
+          details: historyResult.details,
+        });
+      }
+
+      // Delete avatar file if exists
+      if (child.avatar) {
+        const avatarPath = path.join(UPLOADS_PATH, path.basename(child.avatar));
+        if (fs.existsSync(avatarPath)) {
+          fs.unlinkSync(avatarPath);
+        }
+      }
+
+      await storage.deleteChild(childId);
+      res.json({ success: true, message: "Dziecko zostało usunięte" });
+    } catch (error) {
+      console.error("Delete child error:", error);
+      res.status(500).json({ message: "Błąd podczas usuwania dziecka" });
+    }
+  });
+
+  // Request child deletion (GDPR - scheduled for 30 days)
+  app.post("/api/children/:id/request-deletion", requireRole("parent"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const user = req.user as Express.User;
+      const parent = await storage.getParentByUserId(user.id);
+      if (!parent || child.parentId !== parent.id) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      if (child.deletionStatus === 'scheduled') {
+        return res.status(400).json({ message: "Usunięcie już zostało zaplanowane" });
+      }
+
+      // Schedule deletion for 30 days from now
+      const scheduledFor = new Date();
+      scheduledFor.setDate(scheduledFor.getDate() + 30);
+
+      const updated = await storage.requestChildDeletion(childId, scheduledFor);
+      res.json({ 
+        success: true, 
+        child: updated,
+        message: `Usunięcie zaplanowane na ${scheduledFor.toLocaleDateString('pl-PL')}`,
+      });
+    } catch (error) {
+      console.error("Request deletion error:", error);
+      res.status(500).json({ message: "Błąd podczas planowania usunięcia" });
+    }
+  });
+
+  // Cancel child deletion request
+  app.post("/api/children/:id/cancel-deletion", requireRole("parent"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const user = req.user as Express.User;
+      const parent = await storage.getParentByUserId(user.id);
+      if (!parent || child.parentId !== parent.id) {
+        return res.status(403).json({ message: "Brak uprawnień" });
+      }
+
+      if (!child.deletionStatus || child.deletionStatus !== 'scheduled') {
+        return res.status(400).json({ message: "Brak aktywnego wniosku o usunięcie" });
+      }
+
+      const updated = await storage.cancelChildDeletion(childId);
+      res.json({ 
+        success: true, 
+        child: updated,
+        message: "Wniosek o usunięcie został anulowany",
+      });
+    } catch (error) {
+      console.error("Cancel deletion error:", error);
+      res.status(500).json({ message: "Błąd podczas anulowania" });
+    }
+  });
+
   // Upload child avatar
   app.post("/api/children/:id/avatar", requireAuth, upload.single("avatar"), async (req: Request, res: Response) => {
     try {
