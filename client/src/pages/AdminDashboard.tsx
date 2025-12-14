@@ -372,7 +372,7 @@ export default function AdminDashboard() {
                   <CardDescription>Ostatnie zdarzenia systemowe (dane przykładowe)</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-8">
+                  <div className="space-y-6">
                     {[1, 2, 3, 4, 5].map((i) => (
                       <div key={i} className="flex items-center">
                         <div className="space-y-1">
@@ -383,9 +383,11 @@ export default function AdminDashboard() {
                             przez Rodzica • {i} godz. temu
                           </p>
                         </div>
-                        <div className="ml-auto font-medium text-xs text-primary">Zobacz</div>
                       </div>
                     ))}
+                    <p className="text-xs text-muted-foreground text-center pt-2">
+                      To są dane przykładowe
+                    </p>
                   </div>
                 </CardContent>
               </Card>
