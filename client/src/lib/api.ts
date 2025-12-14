@@ -300,6 +300,36 @@ export const api = {
     });
     return handleResponse<{ user: User }>(response);
   },
+
+  async updateAdminSpecialist(userId: number, data: { name?: string; email?: string; specialty?: string; phone?: string; clinicName?: string; clinicAddress?: string }) {
+    const response = await fetch(`${API_BASE}/admin/specialists/${userId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ message: string }>(response);
+  },
+
+  async updateAdminChild(childId: number, data: { firstName?: string; lastName?: string; dateOfBirth?: string; diagnosis?: string; stage?: string }) {
+    const response = await fetch(`${API_BASE}/admin/children/${childId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ child: Child }>(response);
+  },
+
+  async updateAdminParent(parentId: number, data: { name?: string; email?: string; phone?: string; city?: string; portalAccessGranted?: boolean }) {
+    const response = await fetch(`${API_BASE}/admin/parents/${parentId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ parent: Parent }>(response);
+  },
 };
 
 export interface User {

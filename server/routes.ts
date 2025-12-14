@@ -1001,6 +1001,96 @@ export async function registerRoutes(
     }
   });
 
+  // Update specialist profile (admin)
+  app.put("/api/admin/specialists/:userId", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { name, email, specialty, phone, clinicName, clinicAddress } = req.body;
+
+      // Update user name/email if provided
+      if (name || email) {
+        const user = await storage.getUser(userId);
+        if (!user) {
+          return res.status(404).json({ message: "Użytkownik nie znaleziony" });
+        }
+        await storage.updateUser(userId, { name: name || user.name, email: email || user.email });
+      }
+
+      // Update or create specialist profile
+      await storage.upsertSpecialistProfile({
+        userId,
+        specialty: specialty || null,
+        phone: phone || null,
+        clinicName: clinicName || null,
+        clinicAddress: clinicAddress || null,
+      });
+
+      res.json({ message: "Profil specjalisty zaktualizowany" });
+    } catch (error) {
+      console.error("Update specialist error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji specjalisty" });
+    }
+  });
+
+  // Update child (admin)
+  app.put("/api/admin/children/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.id);
+      const { firstName, lastName, dateOfBirth, diagnosis, stage } = req.body;
+
+      const child = await storage.getChild(childId);
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const updated = await storage.updateChild(childId, {
+        firstName: firstName ?? child.firstName,
+        lastName: lastName ?? child.lastName,
+        dateOfBirth: dateOfBirth ?? child.dateOfBirth,
+        diagnosis: diagnosis ?? child.diagnosis,
+        stage: stage ?? child.stage,
+      });
+
+      res.json({ child: updated });
+    } catch (error) {
+      console.error("Update child error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji dziecka" });
+    }
+  });
+
+  // Update parent (admin)
+  app.put("/api/admin/parents/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const parentId = parseInt(req.params.id);
+      const { name, email, phone, city, portalAccessGranted } = req.body;
+
+      const parent = await storage.getParent(parentId);
+      if (!parent) {
+        return res.status(404).json({ message: "Rodzic nie znaleziony" });
+      }
+
+      // Update user name/email if provided
+      if (name || email) {
+        const user = await storage.getUser(parent.userId);
+        if (user) {
+          await storage.updateUser(parent.userId, { name: name || user.name, email: email || user.email });
+        }
+      }
+
+      // Update parent profile
+      const updated = await storage.updateParent(parentId, {
+        phone: phone ?? parent.phone,
+        city: city ?? parent.city,
+        portalAccessGranted: portalAccessGranted ?? parent.portalAccessGranted,
+      });
+
+      res.json({ parent: updated });
+    } catch (error) {
+      console.error("Update parent error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji rodzica" });
+    }
+  });
+
   // ==================== PAYMENT / CHECKOUT ROUTES ====================
   
   // Get payments for a child

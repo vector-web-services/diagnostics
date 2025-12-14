@@ -67,8 +67,10 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined>;
   
   // Parent methods
+  getParent(id: number): Promise<Parent | undefined>;
   getParentByUserId(userId: number): Promise<Parent | undefined>;
   createParent(parent: InsertParent): Promise<Parent>;
   updateParent(id: number, data: Partial<InsertParent>): Promise<Parent | undefined>;
@@ -168,7 +170,17 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users).set({ ...data, updatedAt: new Date() }).where(eq(users.id, id)).returning();
+    return user || undefined;
+  }
+
   // Parent methods
+  async getParent(id: number): Promise<Parent | undefined> {
+    const [parent] = await db.select().from(parents).where(eq(parents.id, id));
+    return parent || undefined;
+  }
+
   async getParentByUserId(userId: number): Promise<Parent | undefined> {
     const [parent] = await db.select().from(parents).where(eq(parents.userId, userId));
     return parent || undefined;
