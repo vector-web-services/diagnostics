@@ -933,10 +933,13 @@ export async function registerRoutes(
   app.post("/api/webhooks/woocommerce", async (req: Request, res: Response) => {
     try {
       const webhookTopic = req.headers['x-wc-webhook-topic'] as string;
+      const webhookResource = req.headers['x-wc-webhook-resource'] as string;
       
-      // Handle WooCommerce ping/verification request
-      if (webhookTopic === 'action.woocommerce_webhook_ping' || !req.body || Object.keys(req.body).length === 0) {
-        console.log("WooCommerce webhook ping received - responding OK");
+      console.log("Webhook received - Topic:", webhookTopic, "Resource:", webhookResource, "Body keys:", Object.keys(req.body || {}));
+      
+      // Handle WooCommerce ping/verification request or any non-order webhook
+      if (!req.body?.id || webhookResource === 'action') {
+        console.log("WooCommerce webhook ping/test received - responding OK");
         return res.status(200).json({ message: "Webhook ping successful" });
       }
 
@@ -957,10 +960,6 @@ export async function registerRoutes(
       }
 
       const { id: wooOrderId, status, date_paid } = req.body;
-
-      if (!wooOrderId) {
-        return res.status(400).json({ message: "Missing order ID" });
-      }
 
       const payment = await storage.getPaymentByWooOrderId(wooOrderId.toString());
       
