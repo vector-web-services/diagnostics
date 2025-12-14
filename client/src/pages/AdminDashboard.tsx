@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem } from '@/lib/api';
 import { 
   Users, 
@@ -53,12 +54,28 @@ function EmptyState({ message }: { message: string }) {
 
 export default function AdminDashboard() {
   const queryClient = useQueryClient();
+  const [location, setLocation] = useLocation();
   const [assignmentDialogOpen, setAssignmentDialogOpen] = useState(false);
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const [selectedSpecialistId, setSelectedSpecialistId] = useState<string>('');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [syncResult, setSyncResult] = useState<{ syncedCount: number; deactivatedCount: number } | null>(null);
+
+  // Map URL paths to tab values
+  const getTabFromPath = () => {
+    if (location.includes('/admin/users')) return 'parents';
+    if (location.includes('/admin/catalog')) return 'settings';
+    if (location.includes('/admin/settings')) return 'settings';
+    return 'overview';
+  };
+
+  const handleTabChange = (value: string) => {
+    // Update URL when tab changes
+    if (value === 'overview') setLocation('/admin');
+    else if (value === 'parents' || value === 'children' || value === 'specialists' || value === 'assignments' || value === 'documents') setLocation('/admin/users');
+    else if (value === 'settings') setLocation('/admin/settings');
+  };
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
     queryKey: ['adminStats'],
@@ -206,7 +223,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue={getTabFromPath()} onValueChange={handleTabChange} className="space-y-6">
           <TabsList className="grid w-full grid-cols-7" data-testid="tabs-admin">
             <TabsTrigger value="overview" data-testid="tab-overview">Przegląd</TabsTrigger>
             <TabsTrigger value="parents" data-testid="tab-parents">Rodzice</TabsTrigger>
