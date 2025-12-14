@@ -218,6 +218,17 @@ export const api = {
     return handleResponse<{ data: Document[] }>(response);
   },
 
+  async getAdminChildDocuments(childId: number) {
+    const response = await fetch(`${API_BASE}/admin/children/${childId}/documents`, {
+      credentials: "include",
+    });
+    return handleResponse<{ documents: Document[] }>(response);
+  },
+
+  getAdminDocumentDownloadUrl(documentId: number) {
+    return `${API_BASE}/admin/documents/${documentId}/download`;
+  },
+
   async getAdminLabTests() {
     const response = await fetch(`${API_BASE}/admin/lab-tests`, {
       credentials: "include",

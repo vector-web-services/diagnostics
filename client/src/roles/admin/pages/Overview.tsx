@@ -109,6 +109,10 @@ export default function AdminOverview() {
   const [editParentCity, setEditParentCity] = useState('');
   const [editParentPortalAccess, setEditParentPortalAccess] = useState(false);
 
+  // Child Documents Dialog State
+  const [childDocsDialogOpen, setChildDocsDialogOpen] = useState(false);
+  const [selectedChildForDocs, setSelectedChildForDocs] = useState<Child | null>(null);
+
   // Support Settings State
   const [supportEmail, setSupportEmail] = useState('');
   const [privacyPolicy, setPrivacyPolicy] = useState('');
@@ -277,6 +281,12 @@ export default function AdminOverview() {
   const { data: documentsData, isLoading: documentsLoading } = useQuery({
     queryKey: ['adminDocuments'],
     queryFn: api.getAdminDocuments,
+  });
+
+  const { data: childDocsData, isLoading: childDocsLoading } = useQuery({
+    queryKey: ['adminChildDocuments', selectedChildForDocs?.id],
+    queryFn: () => selectedChildForDocs ? api.getAdminChildDocuments(selectedChildForDocs.id) : Promise.resolve({ documents: [] }),
+    enabled: !!selectedChildForDocs && childDocsDialogOpen,
   });
 
   const { data: assignmentsData, isLoading: assignmentsLoading } = useQuery({
@@ -632,6 +642,13 @@ export default function AdminOverview() {
     
     updateParentMutation.mutate(data as { parentId: number; name?: string; email?: string; phone?: string; city?: string; portalAccessGranted?: boolean });
   };
+
+  const handleViewChildDocs = (child: Child) => {
+    setSelectedChildForDocs(child);
+    setChildDocsDialogOpen(true);
+  };
+
+  const childDocuments = childDocsData?.documents || [];
 
   return (
     <BaseLayout currentRole="admin">
@@ -999,6 +1016,7 @@ export default function AdminOverview() {
                         <TableHead>Diagnoza</TableHead>
                         <TableHead>Etap</TableHead>
                         <TableHead>Akcje</TableHead>
+                        <TableHead>Dokumenty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1026,6 +1044,16 @@ export default function AdminOverview() {
                               data-testid={`button-edit-child-${child.id}`}
                             >
                               <Pencil className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleViewChildDocs(child)}
+                              data-testid={`button-view-docs-${child.id}`}
+                            >
+                              <FileText className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -2052,6 +2080,47 @@ export default function AdminOverview() {
                 )}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Child Documents Dialog */}
+        <Dialog open={childDocsDialogOpen} onOpenChange={setChildDocsDialogOpen}>
+          <DialogContent className="max-w-2xl" data-testid="dialog-child-documents">
+            <DialogHeader>
+              <DialogTitle>Dokumenty: {selectedChildForDocs?.firstName} {selectedChildForDocs?.lastName}</DialogTitle>
+            </DialogHeader>
+            {childDocsLoading ? (
+              <LoadingSpinner />
+            ) : childDocuments.length === 0 ? (
+              <EmptyState message="Brak dokumentów dla tego dziecka" />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nazwa</TableHead>
+                    <TableHead>Kategoria</TableHead>
+                    <TableHead>Data</TableHead>
+                    <TableHead>Pobierz</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {childDocuments.map((doc: Document) => (
+                    <TableRow key={doc.id} data-testid={`row-doc-${doc.id}`}>
+                      <TableCell>{doc.originalName}</TableCell>
+                      <TableCell>{doc.category || '-'}</TableCell>
+                      <TableCell>{new Date(doc.createdAt).toLocaleDateString('pl-PL')}</TableCell>
+                      <TableCell>
+                        <a href={api.getAdminDocumentDownloadUrl(doc.id)} target="_blank" rel="noopener noreferrer">
+                          <Button variant="ghost" size="icon" data-testid={`button-download-doc-${doc.id}`}>
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </a>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </DialogContent>
         </Dialog>
       </div>

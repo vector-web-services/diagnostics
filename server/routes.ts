@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from "./middleware";
 import { insertUserSchema, insertParentSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
+import { fileStorageService } from "./services/fileStorage";
 
 const updateSpecialistSchema = z.object({
   name: z.string().min(1).optional(),
@@ -462,21 +463,29 @@ export async function registerRoutes(
       const user = req.user as Express.User;
 
       if (!childId) {
-        fs.unlinkSync(req.file.path);
+        if (req.file.path && fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
         return res.status(400).json({ message: "Brak ID dziecka" });
       }
 
       const childIdNum = parseInt(childId);
       if (!await hasChildAccess(user, childIdNum)) {
-        fs.unlinkSync(req.file.path);
+        if (req.file.path && fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
         return res.status(403).json({ message: "Brak uprawnień" });
       }
+
+      const storedFile = await fileStorageService.upload(req.file, childIdNum);
 
       const document = await storage.createDocument({
         childId: childIdNum,
         uploadedBy: user.id,
-        fileName: req.file.filename,
+        fileName: storedFile.fileName,
         originalName: req.file.originalname,
+        filePath: storedFile.filePath,
+        storageProvider: storedFile.provider,
         fileType: req.file.mimetype,
         fileSize: req.file.size,
         category: category || "other",
@@ -537,12 +546,25 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Brak uprawnień" });
       }
 
-      const filePath = path.join(UPLOADS_PATH, document.fileName);
-      if (!fs.existsSync(filePath)) {
-        return res.status(404).json({ message: "Plik nie znaleziony" });
+      let fileBuffer: Buffer;
+      
+      if (document.filePath && document.storageProvider) {
+        try {
+          fileBuffer = await fileStorageService.download(document.filePath, document.storageProvider);
+        } catch {
+          return res.status(404).json({ message: "Plik nie znaleziony" });
+        }
+      } else {
+        const legacyPath = path.join(UPLOADS_PATH, document.fileName);
+        if (!fs.existsSync(legacyPath)) {
+          return res.status(404).json({ message: "Plik nie znaleziony" });
+        }
+        fileBuffer = fs.readFileSync(legacyPath);
       }
 
-      res.download(filePath, document.originalName);
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(document.originalName)}"`);
+      res.setHeader("Content-Type", document.fileType || "application/octet-stream");
+      res.send(fileBuffer);
     } catch (error) {
       console.error("Download document error:", error);
       res.status(500).json({ message: "Błąd podczas pobierania dokumentu" });
@@ -586,9 +608,17 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Brak uprawnień" });
       }
 
-      const filePath = path.join(UPLOADS_PATH, document.fileName);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+      if (document.filePath && document.storageProvider) {
+        try {
+          await fileStorageService.delete(document.filePath, document.storageProvider);
+        } catch (e) {
+          console.error("Error deleting file from storage:", e);
+        }
+      } else {
+        const legacyPath = path.join(UPLOADS_PATH, document.fileName);
+        if (fs.existsSync(legacyPath)) {
+          fs.unlinkSync(legacyPath);
+        }
       }
 
       await storage.deleteDocument(documentId);
@@ -1144,6 +1174,59 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get all documents error:", error);
       res.status(500).json({ message: "Błąd podczas pobierania dokumentów" });
+    }
+  });
+
+  // Get documents for a specific child (admin/concierge only)
+  app.get("/api/admin/children/:childId/documents", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const childId = parseInt(req.params.childId);
+      const child = await storage.getChild(childId);
+      
+      if (!child) {
+        return res.status(404).json({ message: "Dziecko nie znalezione" });
+      }
+
+      const documents = await storage.getDocumentsByChildId(childId);
+      res.json({ documents });
+    } catch (error) {
+      console.error("Get child documents (admin) error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentów" });
+    }
+  });
+
+  // Download any document (admin/concierge only, bypasses normal access checks)
+  app.get("/api/admin/documents/:id/download", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Dokument nie znaleziony" });
+      }
+
+      let fileBuffer: Buffer;
+      
+      if (document.filePath && document.storageProvider) {
+        try {
+          fileBuffer = await fileStorageService.download(document.filePath, document.storageProvider);
+        } catch {
+          return res.status(404).json({ message: "Plik nie znaleziony" });
+        }
+      } else {
+        const legacyPath = path.join(UPLOADS_PATH, document.fileName);
+        if (!fs.existsSync(legacyPath)) {
+          return res.status(404).json({ message: "Plik nie znaleziony" });
+        }
+        fileBuffer = fs.readFileSync(legacyPath);
+      }
+
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(document.originalName)}"`);
+      res.setHeader("Content-Type", document.fileType || "application/octet-stream");
+      res.send(fileBuffer);
+    } catch (error) {
+      console.error("Download document (admin) error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania dokumentu" });
     }
   });
 
