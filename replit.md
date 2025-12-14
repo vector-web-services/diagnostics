@@ -98,3 +98,26 @@ migrations/          # Drizzle database migrations
 ### Environment Variables Required
 - `DATABASE_URL` - PostgreSQL connection string
 - `SESSION_SECRET` - Session encryption key (has default for development)
+
+## Admin Dashboard Features
+
+The admin dashboard (`/admin`) provides comprehensive management capabilities:
+
+### User Management
+- **View all users**: Parents, specialists, children lists with full details
+- **Add users**: Create new users with any role (parent, specialist, concierge, admin)
+- **Edit users**: 
+  - Edit specialist profiles (name, email, specialty, phone, clinic info)
+  - Edit child records (name, DOB, diagnosis, stage)
+  - Edit parent profiles (name, email, phone, city, portal access)
+
+### Data Export
+- Export CSV reports for parents, children, specialists, and documents
+
+### Specialist Assignments
+- Assign specialists to children
+- View and manage active assignments
+
+### Lab Test Catalog
+- Sync with WooCommerce store
+- Manage test categories and pricing
