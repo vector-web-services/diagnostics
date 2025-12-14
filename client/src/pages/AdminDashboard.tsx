@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem, type SpecialistWithProfile } from '@/lib/api';
+import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem, type SpecialistWithProfile, type SmtpSettings } from '@/lib/api';
 import { 
   Users, 
   FileText, 
@@ -112,6 +112,16 @@ export default function AdminDashboard() {
   // Support Settings State
   const [supportEmail, setSupportEmail] = useState('');
   const [privacyPolicy, setPrivacyPolicy] = useState('');
+
+  // SMTP Settings State
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState('587');
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPassword, setSmtpPassword] = useState('');
+  const [smtpFromEmail, setSmtpFromEmail] = useState('');
+  const [smtpSecure, setSmtpSecure] = useState(true);
+  const [testEmailDialogOpen, setTestEmailDialogOpen] = useState(false);
+  const [testEmailAddress, setTestEmailAddress] = useState('');
 
   // Map URL paths to tab values
   const getTabFromPath = () => {
@@ -293,6 +303,11 @@ export default function AdminDashboard() {
     queryFn: api.getAdminSupportSettings,
   });
 
+  const { data: smtpSettingsData, isLoading: smtpSettingsLoading } = useQuery({
+    queryKey: ['adminSmtpSettings'],
+    queryFn: api.getAdminSmtpSettings,
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: (categoryIds: number[]) => api.updateLabTestSettings(categoryIds),
     onSuccess: () => {
@@ -374,11 +389,34 @@ export default function AdminDashboard() {
     mutationFn: ({ key, value }: { key: string; value: string }) => api.updateAdminSetting(key, value),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['adminSupportSettings'] });
-      const label = variables.key === 'support_email' ? 'Email kontaktowy' : 'Polityka prywatności';
+      queryClient.invalidateQueries({ queryKey: ['adminSmtpSettings'] });
+      const labels: Record<string, string> = {
+        'support_email': 'Email kontaktowy',
+        'privacy_policy': 'Polityka prywatności',
+        'smtp_host': 'Host SMTP',
+        'smtp_port': 'Port SMTP',
+        'smtp_user': 'Użytkownik SMTP',
+        'smtp_password': 'Hasło SMTP',
+        'smtp_from_email': 'Email nadawcy',
+        'smtp_secure': 'Bezpieczne połączenie',
+      };
+      const label = labels[variables.key] || variables.key;
       toast.success(`${label} został zapisany pomyślnie`);
     },
     onError: (error: Error) => {
       toast.error(error.message || "Wystąpił błąd podczas zapisywania");
+    },
+  });
+
+  const sendTestEmailMutation = useMutation({
+    mutationFn: (toEmail: string) => api.sendTestEmail(toEmail),
+    onSuccess: () => {
+      toast.success("Email testowy został wysłany pomyślnie");
+      setTestEmailDialogOpen(false);
+      setTestEmailAddress('');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Błąd podczas wysyłania emaila testowego");
     },
   });
 
@@ -447,6 +485,17 @@ export default function AdminDashboard() {
       setPrivacyPolicy(supportSettingsData.privacy_policy || '');
     }
   }, [supportSettingsData]);
+
+  useEffect(() => {
+    if (smtpSettingsData) {
+      setSmtpHost(smtpSettingsData.smtp_host || '');
+      setSmtpPort(smtpSettingsData.smtp_port || '587');
+      setSmtpUser(smtpSettingsData.smtp_user || '');
+      setSmtpPassword(smtpSettingsData.smtp_password || '');
+      setSmtpFromEmail(smtpSettingsData.smtp_from_email || '');
+      setSmtpSecure(smtpSettingsData.smtp_secure === 'true');
+    }
+  }, [smtpSettingsData]);
 
   const handleCreateAssignment = () => {
     if (selectedChildId && selectedSpecialistId) {
@@ -1443,6 +1492,238 @@ export default function AdminDashboard() {
                         <p className="text-sm text-muted-foreground">
                           Link do zewnętrznej strony z polityką prywatności
                         </p>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-smtp-settings" className="md:col-span-2">
+                <CardHeader>
+                  <CardTitle>Konfiguracja SMTP</CardTitle>
+                  <CardDescription>Ustawienia serwera email do wysyłania wiadomości z portalu</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {smtpSettingsLoading ? (
+                    <LoadingSpinner />
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpHost">Host SMTP</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="smtpHost"
+                              data-testid="input-smtp-host"
+                              value={smtpHost}
+                              onChange={(e) => setSmtpHost(e.target.value)}
+                              placeholder="smtp.example.com"
+                              className="flex-1"
+                            />
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_host', value: smtpHost })}
+                              disabled={updateAdminSettingMutation.isPending || !smtpHost.trim()}
+                              data-testid="button-save-smtp-host"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpPort">Port SMTP</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="smtpPort"
+                              data-testid="input-smtp-port"
+                              value={smtpPort}
+                              onChange={(e) => setSmtpPort(e.target.value)}
+                              placeholder="587"
+                              className="flex-1"
+                            />
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_port', value: smtpPort })}
+                              disabled={updateAdminSettingMutation.isPending || !smtpPort.trim()}
+                              data-testid="button-save-smtp-port"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpUser">Nazwa użytkownika</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="smtpUser"
+                              data-testid="input-smtp-user"
+                              value={smtpUser}
+                              onChange={(e) => setSmtpUser(e.target.value)}
+                              placeholder="user@example.com"
+                              className="flex-1"
+                            />
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_user', value: smtpUser })}
+                              disabled={updateAdminSettingMutation.isPending || !smtpUser.trim()}
+                              data-testid="button-save-smtp-user"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpPassword">Hasło SMTP</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="smtpPassword"
+                              type="password"
+                              data-testid="input-smtp-password"
+                              value={smtpPassword}
+                              onChange={(e) => setSmtpPassword(e.target.value)}
+                              placeholder="••••••••"
+                              className="flex-1"
+                            />
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_password', value: smtpPassword })}
+                              disabled={updateAdminSettingMutation.isPending || !smtpPassword.trim()}
+                              data-testid="button-save-smtp-password"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpFromEmail">Email nadawcy</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="smtpFromEmail"
+                              type="email"
+                              data-testid="input-smtp-from-email"
+                              value={smtpFromEmail}
+                              onChange={(e) => setSmtpFromEmail(e.target.value)}
+                              placeholder="noreply@example.com"
+                              className="flex-1"
+                            />
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_from_email', value: smtpFromEmail })}
+                              disabled={updateAdminSettingMutation.isPending || !isValidEmail(smtpFromEmail)}
+                              data-testid="button-save-smtp-from-email"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label htmlFor="smtpSecure">Bezpieczne połączenie (SSL/TLS)</Label>
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              id="smtpSecure"
+                              checked={smtpSecure}
+                              onCheckedChange={(checked) => setSmtpSecure(checked === true)}
+                              data-testid="checkbox-smtp-secure"
+                            />
+                            <span className="text-sm text-muted-foreground">
+                              {smtpSecure ? 'Włączone' : 'Wyłączone'}
+                            </span>
+                            <Button
+                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_secure', value: smtpSecure.toString() })}
+                              disabled={updateAdminSettingMutation.isPending}
+                              size="sm"
+                              data-testid="button-save-smtp-secure"
+                            >
+                              {updateAdminSettingMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Save className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="border-t pt-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-sm font-medium">Testuj konfigurację</p>
+                            <p className="text-sm text-muted-foreground">
+                              Wyślij email testowy aby sprawdzić poprawność ustawień SMTP
+                            </p>
+                          </div>
+                          <Dialog open={testEmailDialogOpen} onOpenChange={setTestEmailDialogOpen}>
+                            <DialogTrigger asChild>
+                              <Button variant="outline" data-testid="button-open-test-email-dialog">
+                                Wyślij Email Testowy
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent data-testid="dialog-test-email">
+                              <DialogHeader>
+                                <DialogTitle>Wyślij Email Testowy</DialogTitle>
+                                <DialogDescription>
+                                  Podaj adres email na który zostanie wysłana wiadomość testowa
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="grid gap-4 py-4">
+                                <div className="grid gap-2">
+                                  <Label htmlFor="testEmailAddress">Adres email</Label>
+                                  <Input
+                                    id="testEmailAddress"
+                                    type="email"
+                                    data-testid="input-test-email-address"
+                                    value={testEmailAddress}
+                                    onChange={(e) => setTestEmailAddress(e.target.value)}
+                                    placeholder="test@example.com"
+                                  />
+                                </div>
+                              </div>
+                              <DialogFooter>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => setTestEmailDialogOpen(false)}
+                                  data-testid="button-cancel-test-email"
+                                >
+                                  Anuluj
+                                </Button>
+                                <Button
+                                  onClick={() => sendTestEmailMutation.mutate(testEmailAddress)}
+                                  disabled={sendTestEmailMutation.isPending || !isValidEmail(testEmailAddress)}
+                                  data-testid="button-send-test-email"
+                                >
+                                  {sendTestEmailMutation.isPending ? (
+                                    <>
+                                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      Wysyłanie...
+                                    </>
+                                  ) : (
+                                    'Wyślij'
+                                  )}
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
                       </div>
                     </>
                   )}

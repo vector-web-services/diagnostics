@@ -395,6 +395,24 @@ export const api = {
     });
     return handleResponse<{ message: string; contactId: number }>(response);
   },
+
+  // SMTP settings
+  async getAdminSmtpSettings() {
+    const response = await fetch(`${API_BASE}/admin/settings/smtp`, {
+      credentials: "include",
+    });
+    return handleResponse<SmtpSettings>(response);
+  },
+
+  async sendTestEmail(toEmail: string) {
+    const response = await fetch(`${API_BASE}/admin/email/test`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ toEmail }),
+    });
+    return handleResponse<{ message: string; messageId?: string }>(response);
+  },
 };
 
 export interface User {
@@ -577,4 +595,13 @@ export interface LabTestCatalogItem {
   lastSyncedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SmtpSettings {
+  smtp_host: string;
+  smtp_port: string;
+  smtp_user: string;
+  smtp_password: string;
+  smtp_from_email: string;
+  smtp_secure: string;
 }

@@ -38,6 +38,12 @@ const updateParentSchema = z.object({
 const settingsValidation = {
   support_email: z.string().email("Nieprawidłowy format adresu email"),
   privacy_policy: z.string().url("Nieprawidłowy format URL"),
+  smtp_host: z.string().min(1, "Host SMTP jest wymagany"),
+  smtp_port: z.string().regex(/^\d+$/, "Port musi być liczbą"),
+  smtp_user: z.string().min(1, "Nazwa użytkownika SMTP jest wymagana"),
+  smtp_password: z.string().min(1, "Hasło SMTP jest wymagane"),
+  smtp_from_email: z.string().email("Nieprawidłowy format adresu email nadawcy"),
+  smtp_secure: z.enum(["true", "false"], { message: "Wartość musi być 'true' lub 'false'" }),
 };
 
 const contactFormSchema = z.object({
@@ -47,6 +53,7 @@ const contactFormSchema = z.object({
 });
 import { upload, UPLOADS_PATH } from "./upload";
 import { createWooCommerceClient } from "./woocommerce";
+import { sendEmail, getSmtpConfig, testSmtpConnection } from "./email";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1445,7 +1452,7 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Wymagany klucz i wartość" });
       }
 
-      const allowedKeys = ["support_email", "privacy_policy"];
+      const allowedKeys = ["support_email", "privacy_policy", "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from_email", "smtp_secure"];
       if (!allowedKeys.includes(key)) {
         return res.status(400).json({ message: "Niedozwolony klucz ustawienia" });
       }
@@ -1480,6 +1487,84 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get admin settings error:", error);
       res.status(500).json({ message: "Błąd podczas pobierania ustawień" });
+    }
+  });
+
+  // Get SMTP settings
+  app.get("/api/admin/settings/smtp", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const [host, port, user, password, fromEmail, secure] = await Promise.all([
+        storage.getSetting("smtp_host"),
+        storage.getSetting("smtp_port"),
+        storage.getSetting("smtp_user"),
+        storage.getSetting("smtp_password"),
+        storage.getSetting("smtp_from_email"),
+        storage.getSetting("smtp_secure"),
+      ]);
+      
+      res.json({
+        smtp_host: host?.value || "",
+        smtp_port: port?.value || "587",
+        smtp_user: user?.value || "",
+        smtp_password: password?.value || "",
+        smtp_from_email: fromEmail?.value || "",
+        smtp_secure: secure?.value || "true",
+      });
+    } catch (error) {
+      console.error("Get SMTP settings error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania ustawień SMTP" });
+    }
+  });
+
+  // Send test email
+  app.post("/api/admin/email/test", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { toEmail } = req.body;
+
+      if (!toEmail) {
+        return res.status(400).json({ message: "Adres email odbiorcy jest wymagany" });
+      }
+
+      const emailValidation = z.string().email().safeParse(toEmail);
+      if (!emailValidation.success) {
+        return res.status(400).json({ message: "Nieprawidłowy format adresu email" });
+      }
+
+      const config = await getSmtpConfig();
+      if (!config) {
+        return res.status(400).json({ 
+          message: "SMTP nie jest skonfigurowany. Najpierw zapisz ustawienia SMTP." 
+        });
+      }
+
+      const result = await sendEmail({
+        to: toEmail,
+        subject: "Test SMTP - Portal ASD Diagnostyka",
+        html: `
+          <div style="font-family: Arial, sans-serif; padding: 20px;">
+            <h2>Testowa wiadomość email</h2>
+            <p>Gratulacje! Konfiguracja SMTP działa poprawnie.</p>
+            <p>Ta wiadomość została wysłana z portalu ASD Diagnostyka.</p>
+            <hr />
+            <p style="color: #666; font-size: 12px;">
+              Wiadomość wygenerowana automatycznie - prosimy nie odpowiadać.
+            </p>
+          </div>
+        `,
+        text: "Testowa wiadomość email. Konfiguracja SMTP działa poprawnie.",
+      });
+
+      if (result.success) {
+        res.json({ 
+          message: "Email testowy został wysłany pomyślnie",
+          messageId: result.messageId 
+        });
+      } else {
+        res.status(500).json({ message: result.error || "Błąd podczas wysyłania emaila" });
+      }
+    } catch (error) {
+      console.error("Test email error:", error);
+      res.status(500).json({ message: "Błąd podczas wysyłania emaila testowego" });
     }
   });
 
