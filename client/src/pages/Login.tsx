@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import generatedImage from '@assets/generated_images/soft_abstract_calming_blue_and_teal_gradient_background.png';
+import AppLogo from '@/components/ui/AppLogo';
 
 export default function Login() {
   const { login, loginError, isLoggingIn } = useAuth();
@@ -48,10 +49,9 @@ export default function Login() {
         className="relative z-10 w-full max-w-md"
       >
         <div className="text-center mb-8">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 mb-4 shadow-sm backdrop-blur-sm border border-primary/20">
-            <div className="h-6 w-6 rounded-full bg-primary" />
+          <div className="flex justify-center mb-4">
+            <AppLogo size="lg" />
           </div>
-          <h1 className="text-3xl font-heading font-bold tracking-tight text-foreground">ASD Diagnostics Portal</h1>
           <p className="text-muted-foreground mt-2">Zintegrowany portal diagnostyki i terapii autyzmu</p>
         </div>
 

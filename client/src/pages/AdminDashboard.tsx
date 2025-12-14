@@ -122,6 +122,7 @@ export default function AdminDashboard() {
   const [smtpSecure, setSmtpSecure] = useState(true);
   const [testEmailDialogOpen, setTestEmailDialogOpen] = useState(false);
   const [testEmailAddress, setTestEmailAddress] = useState('');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
 
   // Map URL paths to tab values
   const getTabFromPath = () => {
@@ -308,6 +309,13 @@ export default function AdminDashboard() {
     queryFn: api.getAdminSmtpSettings,
   });
 
+  const { data: logoData } = useQuery({
+    queryKey: ['appLogo'],
+    queryFn: api.getLogo,
+  });
+
+  const logoUrl = logoData?.logo;
+
   const updateSettingsMutation = useMutation({
     mutationFn: (categoryIds: number[]) => api.updateLabTestSettings(categoryIds),
     onSuccess: () => {
@@ -419,6 +427,24 @@ export default function AdminDashboard() {
       toast.error(error.message || "Błąd podczas wysyłania emaila testowego");
     },
   });
+
+  const uploadLogoMutation = useMutation({
+    mutationFn: (file: File) => api.uploadLogo(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['appLogo'] });
+      setLogoFile(null);
+      toast.success("Logo zostało zaktualizowane");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Błąd podczas przesyłania logo");
+    },
+  });
+
+  const handleLogoUpload = () => {
+    if (logoFile) {
+      uploadLogoMutation.mutate(logoFile);
+    }
+  };
 
   const isValidEmail = (email: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -1421,6 +1447,58 @@ export default function AdminDashboard() {
                         {selectedCategoryIds.length}
                       </div>
                       <div className="text-sm text-muted-foreground">Wybranych kategorii</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-logo-settings">
+                <CardHeader>
+                  <CardTitle>Logo Aplikacji</CardTitle>
+                  <CardDescription>Prześlij logo które będzie wyświetlane w portalu i emailach</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center gap-6">
+                    <div className="flex-shrink-0">
+                      {logoUrl ? (
+                        <img 
+                          src={logoUrl} 
+                          alt="Current logo" 
+                          className="h-16 max-w-[200px] object-contain border rounded-lg p-2"
+                          data-testid="img-current-logo"
+                        />
+                      ) : (
+                        <div className="h-16 w-[200px] border rounded-lg flex items-center justify-center bg-muted/50" data-testid="placeholder-logo">
+                          <span className="text-muted-foreground text-sm">Brak logo</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <Label htmlFor="logoUpload">Prześlij nowe logo</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="logoUpload"
+                          type="file"
+                          accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+                          onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
+                          data-testid="input-logo-file"
+                          className="flex-1"
+                        />
+                        <Button
+                          onClick={handleLogoUpload}
+                          disabled={!logoFile || uploadLogoMutation.isPending}
+                          data-testid="button-upload-logo"
+                        >
+                          {uploadLogoMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Save className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Dozwolone formaty: JPEG, PNG, GIF, WebP, SVG. Zalecany rozmiar: 200x60px
+                      </p>
                     </div>
                   </div>
                 </CardContent>

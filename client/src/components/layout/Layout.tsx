@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ContactDialog from '@/components/ContactDialog';
+import AppLogo from '@/components/ui/AppLogo';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -80,12 +81,7 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
   const SidebarContent = () => (
     <div className="flex h-full flex-col gap-4">
       <div className="flex h-16 items-center border-b px-6">
-        <div className="flex items-center gap-2 font-heading font-bold text-lg text-primary tracking-tight">
-          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <div className="h-3 w-3 rounded-full bg-primary" />
-          </div>
-          ASD Diagnostics
-        </div>
+        <AppLogo size="sm" />
       </div>
       <div className="flex-1 px-4 py-4">
         <nav className="flex flex-col gap-1">
@@ -131,9 +127,7 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
     <div className="min-h-screen bg-background font-sans">
       {/* Mobile Header */}
       <div className="lg:hidden flex h-16 items-center justify-between border-b bg-card px-4">
-        <div className="flex items-center gap-2 font-heading font-bold text-lg text-primary">
-          ASD Diagnostics
-        </div>
+        <AppLogo size="sm" />
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">

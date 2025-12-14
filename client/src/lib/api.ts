@@ -413,6 +413,22 @@ export const api = {
     });
     return handleResponse<{ message: string; messageId?: string }>(response);
   },
+
+  async getLogo() {
+    const response = await fetch(`${API_BASE}/settings/logo`);
+    return handleResponse<{ logo: string | null }>(response);
+  },
+
+  async uploadLogo(file: File) {
+    const formData = new FormData();
+    formData.append('logo', file);
+    const response = await fetch(`${API_BASE}/admin/logo`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+    return handleResponse<{ logo: string; message: string }>(response);
+  },
 };
 
 export interface User {

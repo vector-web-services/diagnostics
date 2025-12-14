@@ -1423,6 +1423,54 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== LOGO ROUTES ====================
+
+  // Get public logo (no auth required)
+  app.get("/api/settings/logo", async (req: Request, res: Response) => {
+    try {
+      const logoSetting = await storage.getSetting("app_logo");
+      res.json({ logo: logoSetting?.value || null });
+    } catch (error) {
+      console.error("Get logo error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania logo" });
+    }
+  });
+
+  // Upload logo (admin only)
+  app.post("/api/admin/logo", requireRole("admin"), upload.single("logo"), async (req: Request, res: Response) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "Brak pliku logo" });
+      }
+
+      const allowedMimeTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/svg+xml"];
+      if (!allowedMimeTypes.includes(req.file.mimetype)) {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ message: "Nieprawidłowy format obrazu. Dozwolone: JPEG, PNG, GIF, WebP, SVG" });
+      }
+
+      const user = req.user as Express.User;
+      
+      // Delete old logo if exists
+      const oldLogoSetting = await storage.getSetting("app_logo");
+      if (oldLogoSetting?.value) {
+        const oldLogoPath = path.join(UPLOADS_PATH, path.basename(oldLogoSetting.value));
+        if (fs.existsSync(oldLogoPath)) {
+          fs.unlinkSync(oldLogoPath);
+        }
+      }
+
+      const logoUrl = `/uploads/${req.file.filename}`;
+      await storage.setSetting("app_logo", logoUrl, user.id);
+
+      res.json({ logo: logoUrl, message: "Logo zostało zaktualizowane" });
+    } catch (error) {
+      console.error("Upload logo error:", error);
+      if (req.file) fs.unlinkSync(req.file.path);
+      res.status(500).json({ message: "Błąd podczas przesyłania logo" });
+    }
+  });
+
   // ==================== PUBLIC SETTINGS ROUTES ====================
 
   // Get public settings (no auth required)
@@ -1452,7 +1500,7 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Wymagany klucz i wartość" });
       }
 
-      const allowedKeys = ["support_email", "privacy_policy", "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from_email", "smtp_secure"];
+      const allowedKeys = ["support_email", "privacy_policy", "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from_email", "smtp_secure", "app_logo"];
       if (!allowedKeys.includes(key)) {
         return res.status(400).json({ message: "Niedozwolony klucz ustawienia" });
       }
