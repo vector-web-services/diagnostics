@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Loader2, Send, CheckCircle, Mail } from 'lucide-react';
-import { Link } from 'wouter';
 
 interface ContactDialogProps {
   open: boolean;
@@ -27,7 +26,7 @@ export default function ContactDialog({ open, onOpenChange }: ContactDialogProps
   });
 
   const supportEmail = settingsData?.support_email;
-  const hasPrivacyPolicy = !!settingsData?.privacy_policy;
+  const privacyPolicyUrl = settingsData?.privacy_policy;
 
   const submitMutation = useMutation({
     mutationFn: (data: { email: string; subject: string; message: string }) => 
@@ -114,10 +113,16 @@ export default function ContactDialog({ open, onOpenChange }: ContactDialogProps
 
             <div className="text-sm text-muted-foreground">
               Wysyłając wiadomość, akceptujesz naszą{' '}
-              {hasPrivacyPolicy ? (
-                <Link href="/privacy" className="text-primary hover:underline" data-testid="link-privacy">
+              {privacyPolicyUrl ? (
+                <a 
+                  href={privacyPolicyUrl} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="text-primary hover:underline" 
+                  data-testid="link-privacy"
+                >
                   Politykę prywatności
-                </Link>
+                </a>
               ) : (
                 <span className="text-muted-foreground/70" data-testid="link-privacy">
                   Politykę prywatności

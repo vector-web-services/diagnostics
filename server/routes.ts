@@ -37,7 +37,7 @@ const updateParentSchema = z.object({
 
 const settingsValidation = {
   support_email: z.string().email("Nieprawidłowy format adresu email"),
-  privacy_policy: z.string().min(1, "Polityka prywatności nie może być pusta"),
+  privacy_policy: z.string().url("Nieprawidłowy format URL"),
 };
 
 const contactFormSchema = z.object({

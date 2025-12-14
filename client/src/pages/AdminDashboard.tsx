@@ -386,8 +386,17 @@ export default function AdminDashboard() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   };
 
+  const isValidUrl = (url: string) => {
+    try {
+      new URL(url);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const canSaveSupportEmail = supportEmail.trim() && isValidEmail(supportEmail);
-  const canSavePrivacyPolicy = privacyPolicy.trim().length > 0;
+  const canSavePrivacyPolicy = privacyPolicy.trim() && isValidUrl(privacyPolicy);
 
   const stats = statsData?.stats;
   const parents = parentsData?.data || [];
@@ -1408,23 +1417,20 @@ export default function AdminDashboard() {
                       </div>
 
                       <div className="space-y-3">
-                        <Label htmlFor="privacyPolicy">Polityka prywatności</Label>
-                        <Textarea
-                          id="privacyPolicy"
-                          data-testid="textarea-privacy-policy"
-                          value={privacyPolicy}
-                          onChange={(e) => setPrivacyPolicy(e.target.value)}
-                          placeholder="Wprowadź treść polityki prywatności (obsługiwany HTML)"
-                          rows={10}
-                        />
-                        <div className="flex justify-between items-center">
-                          <p className="text-sm text-muted-foreground">
-                            Obsługiwany format HTML. Wyświetlana na stronie /privacy
-                          </p>
+                        <Label htmlFor="privacyPolicy">Link do polityki prywatności</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="privacyPolicy"
+                            type="url"
+                            data-testid="input-privacy-policy-url"
+                            value={privacyPolicy}
+                            onChange={(e) => setPrivacyPolicy(e.target.value)}
+                            placeholder="https://example.com/polityka-prywatnosci"
+                            className="flex-1"
+                          />
                           <Button
                             onClick={() => updateAdminSettingMutation.mutate({ key: 'privacy_policy', value: privacyPolicy })}
                             disabled={updateAdminSettingMutation.isPending || !canSavePrivacyPolicy}
-                            className="gap-2"
                             data-testid="button-save-privacy-policy"
                           >
                             {updateAdminSettingMutation.isPending ? (
@@ -1432,9 +1438,11 @@ export default function AdminDashboard() {
                             ) : (
                               <Save className="h-4 w-4" />
                             )}
-                            Zapisz Politykę
                           </Button>
                         </div>
+                        <p className="text-sm text-muted-foreground">
+                          Link do zewnętrznej strony z polityką prywatności
+                        </p>
                       </div>
                     </>
                   )}
