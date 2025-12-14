@@ -58,15 +58,46 @@ PostgreSQL database with Drizzle ORM. Core tables:
 
 ### File Structure
 ```
-client/src/          # React frontend
-  components/ui/     # shadcn/ui components
-  pages/             # Route components
+client/src/
+  layouts/           # Layout components
+    BaseLayout.tsx   # Shared base layout with navigation
+  roles/             # Role-specific modules (isolated)
+    parent/
+      pages/         # Parent dashboard pages
+        Overview.tsx # Main parent view
+      components/    # Parent-specific components
+        ChildCard.tsx, AddChildDialog.tsx, EditChildDialog.tsx
+    specialist/
+      pages/         # Specialist dashboard pages
+        Patients.tsx # Main specialist view
+      components/    # Specialist-specific components
+    admin/
+      pages/         # Admin dashboard pages
+        Overview.tsx # Main admin view
+      components/    # Admin-specific components
+    concierge/
+      pages/         # Concierge pages (placeholder)
+      components/    # Concierge components (placeholder)
+  features/
+    shared/          # Cross-role shared features
+      ContactDialog.tsx
+  components/
+    ui/              # shadcn/ui components (shared)
   hooks/             # Custom React hooks
   lib/               # API client, utilities
+  pages/             # Standalone pages (Login, 404)
 server/              # Express backend
 shared/              # Shared types and schema
 migrations/          # Drizzle database migrations
 ```
+
+### Role Isolation
+Each role (parent, specialist, admin, concierge) has its own isolated folder with:
+- `pages/` - Route components for that role
+- `components/` - UI components specific to that role
+- `index.ts` - Barrel exports for clean imports
+
+This structure ensures editing one role's code doesn't affect others.
 
 ## External Dependencies
 
