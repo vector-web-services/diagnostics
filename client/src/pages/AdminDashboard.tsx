@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment } from '@/lib/api';
+import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem } from '@/lib/api';
 import { 
   Users, 
   FileText, 
@@ -10,8 +10,12 @@ import {
   Baby,
   Loader2,
   Trash2,
-  UserCheck
+  UserCheck,
+  Settings,
+  RefreshCw,
+  Save
 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -52,6 +56,9 @@ export default function AdminDashboard() {
   const [assignmentDialogOpen, setAssignmentDialogOpen] = useState(false);
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const [selectedSpecialistId, setSelectedSpecialistId] = useState<string>('');
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+  const [catalogFilter, setCatalogFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [syncResult, setSyncResult] = useState<{ syncedCount: number; deactivatedCount: number } | null>(null);
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
     queryKey: ['adminStats'],
@@ -83,6 +90,37 @@ export default function AdminDashboard() {
     queryFn: api.getAdminAssignments,
   });
 
+  const { data: labTestSettingsData, isLoading: settingsLoading } = useQuery({
+    queryKey: ['labTestSettings'],
+    queryFn: api.getLabTestSettings,
+  });
+
+  const { data: wooCategoriesData, isLoading: categoriesLoading } = useQuery({
+    queryKey: ['wooCategories'],
+    queryFn: api.getWooCategories,
+  });
+
+  const { data: catalogData, isLoading: catalogLoading } = useQuery({
+    queryKey: ['adminLabTestCatalog'],
+    queryFn: api.getAdminLabTestCatalog,
+  });
+
+  const updateSettingsMutation = useMutation({
+    mutationFn: (categoryIds: number[]) => api.updateLabTestSettings(categoryIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['labTestSettings'] });
+    },
+  });
+
+  const syncLabTestsMutation = useMutation({
+    mutationFn: () => api.syncLabTests(),
+    onSuccess: (data) => {
+      setSyncResult({ syncedCount: data.syncedCount, deactivatedCount: data.deactivatedCount });
+      queryClient.invalidateQueries({ queryKey: ['labTestSettings'] });
+      queryClient.invalidateQueries({ queryKey: ['adminLabTestCatalog'] });
+    },
+  });
+
   const createAssignmentMutation = useMutation({
     mutationFn: (data: { childId: number; specialistId: number }) => api.createAssignment(data),
     onSuccess: () => {
@@ -106,6 +144,42 @@ export default function AdminDashboard() {
   const specialists = specialistsData?.data || [];
   const documents = documentsData?.data || [];
   const assignments = assignmentsData?.data || [];
+  const wooCategories = wooCategoriesData?.categories || [];
+  const catalogTests = catalogData?.catalog || [];
+  const labTestSettings = labTestSettingsData || { categoryIds: [], lastSyncAt: null };
+
+  const filteredCatalogTests = catalogTests.filter((test: LabTestCatalogItem) => {
+    if (catalogFilter === 'all') return true;
+    if (catalogFilter === 'active') return test.isActive === true;
+    if (catalogFilter === 'inactive') return test.isActive === false;
+    return true;
+  });
+
+  const handleCategoryToggle = (categoryId: number) => {
+    setSelectedCategoryIds(prev => 
+      prev.includes(categoryId)
+        ? prev.filter(id => id !== categoryId)
+        : [...prev, categoryId]
+    );
+  };
+
+  const handleSaveSettings = () => {
+    updateSettingsMutation.mutate(selectedCategoryIds);
+  };
+
+  const handleSync = () => {
+    setSyncResult(null);
+    syncLabTestsMutation.mutate();
+  };
+
+  useEffect(() => {
+    if (labTestSettingsData?.categoryIds) {
+      const numericIds = labTestSettingsData.categoryIds.map((id: number | string) => 
+        typeof id === 'string' ? parseInt(id, 10) : id
+      );
+      setSelectedCategoryIds(numericIds);
+    }
+  }, [labTestSettingsData]);
 
   const handleCreateAssignment = () => {
     if (selectedChildId && selectedSpecialistId) {
@@ -133,13 +207,14 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6" data-testid="tabs-admin">
+          <TabsList className="grid w-full grid-cols-7" data-testid="tabs-admin">
             <TabsTrigger value="overview" data-testid="tab-overview">Przegląd</TabsTrigger>
             <TabsTrigger value="parents" data-testid="tab-parents">Rodzice</TabsTrigger>
             <TabsTrigger value="children" data-testid="tab-children">Dzieci</TabsTrigger>
             <TabsTrigger value="specialists" data-testid="tab-specialists">Specjaliści</TabsTrigger>
             <TabsTrigger value="assignments" data-testid="tab-assignments">Przypisania</TabsTrigger>
             <TabsTrigger value="documents" data-testid="tab-documents">Dokumenty</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">Ustawienia</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
@@ -548,6 +623,217 @@ export default function AdminDashboard() {
                             <Badge variant={doc.isReviewed ? 'default' : 'outline'}>
                               {doc.isReviewed ? 'Przejrzany' : 'Oczekuje'}
                             </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="settings" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card data-testid="card-woocommerce-settings">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Settings className="h-5 w-5" />
+                    Synchronizacja Badań z WooCommerce
+                  </CardTitle>
+                  <CardDescription>
+                    Wybierz kategorie produktów WooCommerce do synchronizacji z katalogiem badań
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium">Kategorie WooCommerce</h4>
+                    {categoriesLoading ? (
+                      <LoadingSpinner />
+                    ) : wooCategories.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Brak dostępnych kategorii lub WooCommerce nie jest skonfigurowany
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 max-h-64 overflow-y-auto" data-testid="category-list">
+                        {wooCategories.map((category: WooCategory) => (
+                          <label
+                            key={category.id}
+                            className="flex items-center space-x-3 cursor-pointer hover:bg-muted/50 p-2 rounded-md"
+                          >
+                            <Checkbox
+                              checked={selectedCategoryIds.includes(category.id)}
+                              onCheckedChange={() => handleCategoryToggle(category.id)}
+                              data-testid={`checkbox-category-${category.id}`}
+                            />
+                            <span className="text-sm">
+                              {category.name} 
+                              <span className="text-muted-foreground ml-1">({category.count} produktów)</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <Button
+                      onClick={handleSaveSettings}
+                      disabled={updateSettingsMutation.isPending}
+                      className="gap-2"
+                      data-testid="button-save-settings"
+                    >
+                      {updateSettingsMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
+                      Zapisz Ustawienia
+                    </Button>
+                    <Button
+                      onClick={handleSync}
+                      disabled={syncLabTestsMutation.isPending || selectedCategoryIds.length === 0}
+                      variant="outline"
+                      className="gap-2"
+                      data-testid="button-sync-now"
+                    >
+                      {syncLabTestsMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      Synchronizuj Teraz
+                    </Button>
+                  </div>
+
+                  <div className="border-t pt-4 space-y-2">
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Ostatnia synchronizacja: </span>
+                      <span className="font-medium" data-testid="text-last-sync">
+                        {labTestSettings.lastSyncAt 
+                          ? new Date(labTestSettings.lastSyncAt).toLocaleString('pl-PL')
+                          : 'Nigdy'}
+                      </span>
+                    </div>
+                    {syncResult && (
+                      <div className="text-sm bg-muted/50 p-3 rounded-md" data-testid="sync-result">
+                        <p className="font-medium text-green-600">Synchronizacja zakończona!</p>
+                        <p>Zsynchronizowano: <span data-testid="text-synced-count">{syncResult.syncedCount}</span> badań</p>
+                        <p>Dezaktywowano: <span data-testid="text-deactivated-count">{syncResult.deactivatedCount}</span> badań</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-catalog-stats">
+                <CardHeader>
+                  <CardTitle>Status Katalogu</CardTitle>
+                  <CardDescription>Podsumowanie badań w katalogu</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 bg-muted/50 rounded-lg text-center">
+                      <div className="text-2xl font-bold" data-testid="stat-total-catalog">
+                        {catalogTests.length}
+                      </div>
+                      <div className="text-sm text-muted-foreground">Łącznie badań</div>
+                    </div>
+                    <div className="p-4 bg-muted/50 rounded-lg text-center">
+                      <div className="text-2xl font-bold text-green-600" data-testid="stat-active-catalog">
+                        {catalogTests.filter((t: LabTestCatalogItem) => t.isActive).length}
+                      </div>
+                      <div className="text-sm text-muted-foreground">Aktywnych</div>
+                    </div>
+                    <div className="p-4 bg-muted/50 rounded-lg text-center">
+                      <div className="text-2xl font-bold text-orange-600" data-testid="stat-inactive-catalog">
+                        {catalogTests.filter((t: LabTestCatalogItem) => !t.isActive).length}
+                      </div>
+                      <div className="text-sm text-muted-foreground">Nieaktywnych</div>
+                    </div>
+                    <div className="p-4 bg-muted/50 rounded-lg text-center">
+                      <div className="text-2xl font-bold" data-testid="stat-selected-categories">
+                        {selectedCategoryIds.length}
+                      </div>
+                      <div className="text-sm text-muted-foreground">Wybranych kategorii</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card data-testid="card-lab-test-catalog">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Katalog Badań Laboratoryjnych</CardTitle>
+                  <CardDescription>Wszystkie badania w systemie (zsynchronizowane z WooCommerce)</CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={catalogFilter === 'all' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('all')}
+                    data-testid="filter-all"
+                  >
+                    Wszystkie
+                  </Button>
+                  <Button
+                    variant={catalogFilter === 'active' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('active')}
+                    data-testid="filter-active"
+                  >
+                    Aktywne
+                  </Button>
+                  <Button
+                    variant={catalogFilter === 'inactive' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('inactive')}
+                    data-testid="filter-inactive"
+                  >
+                    Nieaktywne
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {catalogLoading ? (
+                  <LoadingSpinner />
+                ) : filteredCatalogTests.length === 0 ? (
+                  <EmptyState message="Brak badań w katalogu. Przeprowadź synchronizację." />
+                ) : (
+                  <Table data-testid="table-catalog">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nazwa Badania</TableHead>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>Cena</TableHead>
+                        <TableHead>Status Magazynu</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Ostatnia Synchronizacja</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCatalogTests.map((test: LabTestCatalogItem) => (
+                        <TableRow key={test.id} data-testid={`row-catalog-${test.id}`}>
+                          <TableCell className="font-medium">{test.testName}</TableCell>
+                          <TableCell>{test.sku || '-'}</TableCell>
+                          <TableCell>
+                            {test.price ? `${test.price} ${test.currency || 'PLN'}` : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={test.stockStatus === 'instock' ? 'default' : 'secondary'}>
+                              {test.stockStatus === 'instock' ? 'Dostępne' : 'Niedostępne'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={test.isActive ? 'default' : 'outline'}>
+                              {test.isActive ? 'Aktywne' : 'Nieaktywne'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {test.lastSyncedAt 
+                              ? new Date(test.lastSyncedAt).toLocaleDateString('pl-PL')
+                              : '-'}
                           </TableCell>
                         </TableRow>
                       ))}

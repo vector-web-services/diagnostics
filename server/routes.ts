@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from "./middleware";
 import { insertUserSchema, insertParentSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { upload, UPLOADS_PATH } from "./upload";
+import { createWooCommerceClient } from "./woocommerce";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -721,6 +722,130 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get all lab tests error:", error);
       res.status(500).json({ message: "Błąd podczas pobierania testów laboratoryjnych" });
+    }
+  });
+
+  // ==================== LAB TEST CATALOG SYNC ROUTES ====================
+
+  // Get full lab test catalog (including inactive) for admin
+  app.get("/api/admin/lab-tests/catalog", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const catalog = await storage.getAllCatalogTests();
+      res.json({ catalog });
+    } catch (error) {
+      console.error("Get full catalog error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania katalogu" });
+    }
+  });
+
+  // Get WooCommerce sync settings
+  app.get("/api/admin/lab-tests/settings", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const categorySetting = await storage.getSetting("woocommerce_lab_test_categories");
+      const lastSyncSetting = await storage.getSetting("woocommerce_last_sync");
+      
+      res.json({
+        categoryIds: categorySetting?.value ? JSON.parse(categorySetting.value) : [],
+        lastSyncAt: lastSyncSetting?.value || null,
+      });
+    } catch (error) {
+      console.error("Get lab test settings error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania ustawień" });
+    }
+  });
+
+  // Update WooCommerce sync settings
+  app.put("/api/admin/lab-tests/settings", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as Express.User;
+      const { categoryIds } = req.body;
+
+      if (!Array.isArray(categoryIds)) {
+        return res.status(400).json({ message: "categoryIds musi być tablicą" });
+      }
+
+      await storage.setSetting(
+        "woocommerce_lab_test_categories",
+        JSON.stringify(categoryIds),
+        user.id
+      );
+
+      res.json({ message: "Ustawienia zapisane", categoryIds });
+    } catch (error) {
+      console.error("Update lab test settings error:", error);
+      res.status(500).json({ message: "Błąd podczas zapisywania ustawień" });
+    }
+  });
+
+  // Get WooCommerce categories
+  app.get("/api/admin/woocommerce/categories", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const wooClient = createWooCommerceClient();
+      if (!wooClient) {
+        return res.status(503).json({ message: "WooCommerce nie jest skonfigurowany" });
+      }
+
+      const categories = await wooClient.getCategories();
+      res.json({ categories });
+    } catch (error) {
+      console.error("Get WooCommerce categories error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania kategorii WooCommerce" });
+    }
+  });
+
+  // Sync lab tests from WooCommerce
+  app.post("/api/admin/lab-tests/sync", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as Express.User;
+      const wooClient = createWooCommerceClient();
+      
+      if (!wooClient) {
+        return res.status(503).json({ message: "WooCommerce nie jest skonfigurowany" });
+      }
+
+      const categorySetting = await storage.getSetting("woocommerce_lab_test_categories");
+      const categoryIds = categorySetting?.value ? JSON.parse(categorySetting.value) : [];
+
+      if (categoryIds.length === 0) {
+        return res.status(400).json({ message: "Najpierw skonfiguruj kategorie produktów" });
+      }
+
+      const products = await wooClient.getProductsByCategory(categoryIds);
+      
+      let syncedCount = 0;
+      const activeWooProductIds: string[] = [];
+
+      for (const product of products) {
+        const wooProductId = product.id.toString();
+        activeWooProductIds.push(wooProductId);
+
+        await storage.upsertCatalogTest({
+          testName: product.name,
+          description: product.short_description || product.description || null,
+          price: product.price || product.regular_price || "0",
+          currency: "PLN",
+          wooProductId,
+          sku: product.sku || null,
+          imageUrl: product.images?.[0]?.src || null,
+          stockStatus: product.stock_status || "instock",
+          isActive: true,
+          lastSyncedAt: new Date(),
+        });
+        syncedCount++;
+      }
+
+      const deactivatedCount = await storage.deactivateMissingCatalogTests(activeWooProductIds);
+
+      await storage.setSetting("woocommerce_last_sync", new Date().toISOString(), user.id);
+
+      res.json({
+        message: "Synchronizacja zakończona",
+        syncedCount,
+        deactivatedCount,
+      });
+    } catch (error) {
+      console.error("Sync lab tests error:", error);
+      res.status(500).json({ message: "Błąd podczas synchronizacji" });
     }
   });
 

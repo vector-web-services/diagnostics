@@ -242,6 +242,45 @@ export const api = {
     });
     return handleResponse<{ payment: Payment; checkoutUrl: string }>(response);
   },
+
+  async getLabTestSettings() {
+    const response = await fetch(`${API_BASE}/admin/lab-tests/settings`, {
+      credentials: "include",
+    });
+    return handleResponse<{ categoryIds: number[]; lastSyncAt: string | null }>(response);
+  },
+
+  async updateLabTestSettings(categoryIds: number[]) {
+    const response = await fetch(`${API_BASE}/admin/lab-tests/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ categoryIds }),
+    });
+    return handleResponse<{ message: string; categoryIds: number[] }>(response);
+  },
+
+  async syncLabTests() {
+    const response = await fetch(`${API_BASE}/admin/lab-tests/sync`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return handleResponse<{ message: string; syncedCount: number; deactivatedCount: number }>(response);
+  },
+
+  async getWooCategories() {
+    const response = await fetch(`${API_BASE}/admin/woocommerce/categories`, {
+      credentials: "include",
+    });
+    return handleResponse<{ categories: WooCategory[] }>(response);
+  },
+
+  async getAdminLabTestCatalog() {
+    const response = await fetch(`${API_BASE}/admin/lab-tests/catalog`, {
+      credentials: "include",
+    });
+    return handleResponse<{ catalog: LabTestCatalogItem[] }>(response);
+  },
 };
 
 export interface User {
@@ -379,4 +418,32 @@ export interface Payment {
   checkoutUrl?: string | null;
   paidAt?: string | null;
   createdAt: string;
+}
+
+export interface WooCategory {
+  id: number;
+  name: string;
+  slug: string;
+  parent: number;
+  count: number;
+}
+
+export interface LabTestCatalogItem {
+  id: number;
+  wooProductId?: string | null;
+  testName: string;
+  testCode?: string | null;
+  sku?: string | null;
+  category?: string | null;
+  description?: string | null;
+  price?: string | null;
+  currency?: string | null;
+  laboratory?: string | null;
+  turnaroundDays?: number | null;
+  imageUrl?: string | null;
+  stockStatus?: string | null;
+  isActive?: boolean | null;
+  lastSyncedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

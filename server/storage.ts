@@ -450,16 +450,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deactivateMissingCatalogTests(activeWooProductIds: string[]): Promise<number> {
-    if (activeWooProductIds.length === 0) {
-      const result = await db.update(labTestCatalog)
-        .set({ isActive: false, updatedAt: new Date() })
-        .where(not(isNull(labTestCatalog.wooProductId)));
-      return 0;
-    }
-    
+    // Get all currently active WooCommerce-linked tests
     const allWooTests = await db.select()
       .from(labTestCatalog)
-      .where(not(isNull(labTestCatalog.wooProductId)));
+      .where(and(
+        not(isNull(labTestCatalog.wooProductId)),
+        eq(labTestCatalog.isActive, true)
+      ));
+    
+    // Log when deactivating all products (empty sync result)
+    if (activeWooProductIds.length === 0 && allWooTests.length > 0) {
+      console.log(`deactivateMissingCatalogTests: WooCommerce returned 0 products, deactivating ${allWooTests.length} tests`);
+    }
     
     let deactivatedCount = 0;
     for (const test of allWooTests) {
