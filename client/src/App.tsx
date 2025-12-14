@@ -8,11 +8,13 @@ import Login from "@/pages/Login";
 import ParentDashboard from "@/pages/ParentDashboard";
 import SpecialistDashboard from "@/pages/SpecialistDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Login} />
+      <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/dashboard" component={ParentDashboard} />
       <Route path="/dashboard/*" component={ParentDashboard} />
       <Route path="/specialist" component={SpecialistDashboard} />

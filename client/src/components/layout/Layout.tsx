@@ -14,6 +14,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import ContactDialog from '@/components/ContactDialog';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -35,6 +36,7 @@ interface LayoutProps {
 export default function Layout({ children, currentRole = 'parent' }: LayoutProps) {
   const [location, setLocation] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [contactDialogOpen, setContactDialogOpen] = useState(false);
 
   // In a real app, this would come from AuthContext
   const [currentUser, setCurrentUser] = useState(MOCK_USERS.find(u => u.role === currentRole) || MOCK_USERS[0]);
@@ -110,7 +112,13 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
       <div className="border-t p-4">
         <div className="rounded-lg bg-muted/50 p-4">
           <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Szybkie Akcje</h4>
-          <Button size="sm" variant="outline" className="w-full justify-start gap-2 bg-background">
+          <Button 
+            size="sm" 
+            variant="outline" 
+            className="w-full justify-start gap-2 bg-background"
+            onClick={() => setContactDialogOpen(true)}
+            data-testid="button-contact-support"
+          >
             <MessageSquare className="h-3 w-3" />
             Kontakt z Pomocą
           </Button>
@@ -210,6 +218,8 @@ export default function Layout({ children, currentRole = 'parent' }: LayoutProps
           </main>
         </div>
       </div>
+
+      <ContactDialog open={contactDialogOpen} onOpenChange={setContactDialogOpen} />
     </div>
   );
 }

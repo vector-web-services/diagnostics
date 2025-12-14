@@ -330,6 +330,40 @@ export const api = {
     });
     return handleResponse<{ parent: Parent }>(response);
   },
+
+  // Public settings (no auth)
+  async getPublicSettings() {
+    const response = await fetch(`${API_BASE}/settings/public`);
+    return handleResponse<{ support_email: string; privacy_policy: string }>(response);
+  },
+
+  // Admin support settings
+  async getAdminSupportSettings() {
+    const response = await fetch(`${API_BASE}/admin/settings/support`, {
+      credentials: "include",
+    });
+    return handleResponse<{ support_email: string; privacy_policy: string }>(response);
+  },
+
+  async updateAdminSetting(key: string, value: string) {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ value }),
+    });
+    return handleResponse<{ setting: { key: string; value: string } }>(response);
+  },
+
+  // Contact form
+  async submitContactForm(data: { email: string; subject: string; message: string }) {
+    const response = await fetch(`${API_BASE}/contact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ message: string; contactId: number }>(response);
+  },
 };
 
 export interface User {

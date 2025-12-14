@@ -36,8 +36,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import Layout from '@/components/layout/Layout';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { toast } from "sonner";
 
 const chartData = [
   { name: "Sty", total: 12 },
@@ -106,6 +108,10 @@ export default function AdminDashboard() {
   const [editParentPhone, setEditParentPhone] = useState('');
   const [editParentCity, setEditParentCity] = useState('');
   const [editParentPortalAccess, setEditParentPortalAccess] = useState(false);
+
+  // Support Settings State
+  const [supportEmail, setSupportEmail] = useState('');
+  const [privacyPolicy, setPrivacyPolicy] = useState('');
 
   // Map URL paths to tab values
   const getTabFromPath = () => {
@@ -282,6 +288,11 @@ export default function AdminDashboard() {
     queryFn: api.getAdminLabTestCatalog,
   });
 
+  const { data: supportSettingsData, isLoading: supportSettingsLoading } = useQuery({
+    queryKey: ['adminSupportSettings'],
+    queryFn: api.getAdminSupportSettings,
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: (categoryIds: number[]) => api.updateLabTestSettings(categoryIds),
     onSuccess: () => {
@@ -359,6 +370,25 @@ export default function AdminDashboard() {
     },
   });
 
+  const updateAdminSettingMutation = useMutation({
+    mutationFn: ({ key, value }: { key: string; value: string }) => api.updateAdminSetting(key, value),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['adminSupportSettings'] });
+      const label = variables.key === 'support_email' ? 'Email kontaktowy' : 'Polityka prywatności';
+      toast.success(`${label} został zapisany pomyślnie`);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Wystąpił błąd podczas zapisywania");
+    },
+  });
+
+  const isValidEmail = (email: string) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+
+  const canSaveSupportEmail = supportEmail.trim() && isValidEmail(supportEmail);
+  const canSavePrivacyPolicy = privacyPolicy.trim().length > 0;
+
   const stats = statsData?.stats;
   const parents = parentsData?.data || [];
   const children = childrenData?.data || [];
@@ -401,6 +431,13 @@ export default function AdminDashboard() {
       setSelectedCategoryIds(numericIds);
     }
   }, [labTestSettingsData]);
+
+  useEffect(() => {
+    if (supportSettingsData) {
+      setSupportEmail(supportSettingsData.support_email || '');
+      setPrivacyPolicy(supportSettingsData.privacy_policy || '');
+    }
+  }, [supportSettingsData]);
 
   const handleCreateAssignment = () => {
     if (selectedChildId && selectedSpecialistId) {
@@ -1328,6 +1365,79 @@ export default function AdminDashboard() {
                       <div className="text-sm text-muted-foreground">Wybranych kategorii</div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-support-settings" className="md:col-span-2">
+                <CardHeader>
+                  <CardTitle>Ustawienia Kontaktu i Polityki Prywatności</CardTitle>
+                  <CardDescription>Konfiguracja formularza kontaktowego i polityki prywatności</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {supportSettingsLoading ? (
+                    <LoadingSpinner />
+                  ) : (
+                    <>
+                      <div className="space-y-3">
+                        <Label htmlFor="supportEmail">Email kontaktowy</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="supportEmail"
+                            type="email"
+                            data-testid="input-support-email"
+                            value={supportEmail}
+                            onChange={(e) => setSupportEmail(e.target.value)}
+                            placeholder="support@example.com"
+                            className="flex-1"
+                          />
+                          <Button
+                            onClick={() => updateAdminSettingMutation.mutate({ key: 'support_email', value: supportEmail })}
+                            disabled={updateAdminSettingMutation.isPending || !canSaveSupportEmail}
+                            data-testid="button-save-support-email"
+                          >
+                            {updateAdminSettingMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Save className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Na ten adres email będą wysyłane wiadomości z formularza kontaktowego
+                        </p>
+                      </div>
+
+                      <div className="space-y-3">
+                        <Label htmlFor="privacyPolicy">Polityka prywatności</Label>
+                        <Textarea
+                          id="privacyPolicy"
+                          data-testid="textarea-privacy-policy"
+                          value={privacyPolicy}
+                          onChange={(e) => setPrivacyPolicy(e.target.value)}
+                          placeholder="Wprowadź treść polityki prywatności (obsługiwany HTML)"
+                          rows={10}
+                        />
+                        <div className="flex justify-between items-center">
+                          <p className="text-sm text-muted-foreground">
+                            Obsługiwany format HTML. Wyświetlana na stronie /privacy
+                          </p>
+                          <Button
+                            onClick={() => updateAdminSettingMutation.mutate({ key: 'privacy_policy', value: privacyPolicy })}
+                            disabled={updateAdminSettingMutation.isPending || !canSavePrivacyPolicy}
+                            className="gap-2"
+                            data-testid="button-save-privacy-policy"
+                          >
+                            {updateAdminSettingMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Save className="h-4 w-4" />
+                            )}
+                            Zapisz Politykę
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>

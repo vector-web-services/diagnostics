@@ -34,6 +34,17 @@ const updateParentSchema = z.object({
   city: z.string().optional(),
   portalAccessGranted: z.boolean().optional(),
 });
+
+const settingsValidation = {
+  support_email: z.string().email("Nieprawidłowy format adresu email"),
+  privacy_policy: z.string().min(1, "Polityka prywatności nie może być pusta"),
+};
+
+const contactFormSchema = z.object({
+  email: z.string().email("Nieprawidłowy format adresu email"),
+  subject: z.string().optional(),
+  message: z.string().min(1, "Wiadomość jest wymagana"),
+});
 import { upload, UPLOADS_PATH } from "./upload";
 import { createWooCommerceClient } from "./woocommerce";
 
@@ -1356,6 +1367,122 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Webhook processing error:", error);
       res.status(500).json({ message: "Webhook processing failed" });
+    }
+  });
+
+  // ==================== PUBLIC SETTINGS ROUTES ====================
+
+  // Get public settings (no auth required)
+  app.get("/api/settings/public", async (req: Request, res: Response) => {
+    try {
+      const supportEmail = await storage.getSetting("support_email");
+      const privacyPolicy = await storage.getSetting("privacy_policy");
+      
+      res.json({
+        support_email: supportEmail?.value || "",
+        privacy_policy: privacyPolicy?.value || "",
+      });
+    } catch (error) {
+      console.error("Get public settings error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania ustawień" });
+    }
+  });
+
+  // Update admin setting
+  app.put("/api/admin/settings/:key", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { key } = req.params;
+      const { value } = req.body;
+      const user = req.user as Express.User;
+
+      if (!key || value === undefined) {
+        return res.status(400).json({ message: "Wymagany klucz i wartość" });
+      }
+
+      const allowedKeys = ["support_email", "privacy_policy"];
+      if (!allowedKeys.includes(key)) {
+        return res.status(400).json({ message: "Niedozwolony klucz ustawienia" });
+      }
+
+      // Validate value based on key
+      const validator = settingsValidation[key as keyof typeof settingsValidation];
+      if (validator) {
+        const result = validator.safeParse(value);
+        if (!result.success) {
+          return res.status(400).json({ message: result.error.errors[0]?.message || "Nieprawidłowa wartość" });
+        }
+      }
+
+      const setting = await storage.setSetting(key, value, user.id);
+      res.json({ setting });
+    } catch (error) {
+      console.error("Update setting error:", error);
+      res.status(500).json({ message: "Błąd podczas aktualizacji ustawienia" });
+    }
+  });
+
+  // Get admin settings
+  app.get("/api/admin/settings/support", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const supportEmail = await storage.getSetting("support_email");
+      const privacyPolicy = await storage.getSetting("privacy_policy");
+      
+      res.json({
+        support_email: supportEmail?.value || "",
+        privacy_policy: privacyPolicy?.value || "",
+      });
+    } catch (error) {
+      console.error("Get admin settings error:", error);
+      res.status(500).json({ message: "Błąd podczas pobierania ustawień" });
+    }
+  });
+
+  // ==================== CONTACT FORM ROUTES ====================
+
+  // Submit contact form
+  app.post("/api/contact", async (req: Request, res: Response) => {
+    try {
+      // Validate input
+      const validation = contactFormSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: fromZodError(validation.error).message 
+        });
+      }
+
+      const { email, subject, message } = validation.data;
+
+      const supportEmailSetting = await storage.getSetting("support_email");
+      const supportEmail = supportEmailSetting?.value;
+
+      // Find an admin user to associate this message with
+      const adminUsers = await storage.getAllUsers();
+      const adminUser = adminUsers.find(u => u.role === "admin");
+      
+      if (!adminUser) {
+        console.error("No admin user found for contact message");
+        return res.status(500).json({ message: "Błąd konfiguracji systemu - brak administratora" });
+      }
+
+      // Store as a message in the system (senderId = admin, as the system is routing the message)
+      const contactMessage = await storage.createMessage({
+        senderId: adminUser.id,
+        recipientId: adminUser.id,
+        childId: null,
+        subject: subject || "Kontakt z portalu",
+        message: `Od: ${email}\n\n${message}`,
+      });
+
+      // In production, you would send an email here
+      console.log(`Contact form submitted - To: ${supportEmail}, From: ${email}, Subject: ${subject}`);
+
+      res.status(201).json({ 
+        message: "Wiadomość została wysłana",
+        contactId: contactMessage.id 
+      });
+    } catch (error) {
+      console.error("Contact form error:", error);
+      res.status(500).json({ message: "Błąd podczas wysyłania wiadomości" });
     }
   });
 
