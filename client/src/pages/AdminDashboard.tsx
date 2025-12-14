@@ -466,7 +466,13 @@ export default function AdminDashboard() {
                           <TableCell>{child.diagnosis || '-'}</TableCell>
                           <TableCell>
                             {child.stage ? (
-                              <Badge variant="outline">{child.stage}</Badge>
+                              <Badge variant="outline">
+                                {child.stage === 'Initial' ? 'Początkowy' :
+                                 child.stage === 'Assessment' ? 'Ocena' :
+                                 child.stage === 'Treatment' ? 'Leczenie' :
+                                 child.stage === 'Follow-up' ? 'Kontrola' :
+                                 child.stage}
+                              </Badge>
                             ) : '-'}
                           </TableCell>
                         </TableRow>
