@@ -68,6 +68,16 @@ export const api = {
     return handleResponse<{ child: Child }>(response);
   },
 
+  async createChild(data: { firstName: string; lastName: string; dateOfBirth?: string }) {
+    const response = await fetch(`${API_BASE}/children`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ child: Child }>(response);
+  },
+
   async getDocuments(childId: number) {
     const response = await fetch(`${API_BASE}/children/${childId}/documents`, {
       credentials: "include",

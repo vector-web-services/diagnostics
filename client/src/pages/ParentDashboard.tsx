@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { 
   FileText, 
@@ -27,7 +27,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import Layout from '@/components/layout/Layout';
 import { useAuth, useRequireAuth } from '@/hooks/useAuth';
 import { api, Child, Document, LabTest, Timeline, Message, LabTestCatalog } from '@/lib/api';
@@ -74,6 +76,7 @@ function LoadingState() {
 
 export default function ParentDashboard() {
   const [location] = useLocation();
+  const queryClient = useQueryClient();
   const { user, isLoading: authLoading, isAuthenticated } = useRequireAuth();
   const { logout, isLoggingOut } = useAuth();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
@@ -81,6 +84,30 @@ export default function ParentDashboard() {
   const [selectedLabTest, setSelectedLabTest] = useState<LabTest | null>(null);
   const [catalogDetails, setCatalogDetails] = useState<LabTestCatalog | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  
+  const [addChildDialogOpen, setAddChildDialogOpen] = useState(false);
+  const [newChildFirstName, setNewChildFirstName] = useState('');
+  const [newChildLastName, setNewChildLastName] = useState('');
+  const [newChildDateOfBirth, setNewChildDateOfBirth] = useState('');
+
+  const createChildMutation = useMutation({
+    mutationFn: (data: { firstName: string; lastName: string; dateOfBirth?: string }) => 
+      api.createChild(data),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['children'] });
+      setAddChildDialogOpen(false);
+      setNewChildFirstName('');
+      setNewChildLastName('');
+      setNewChildDateOfBirth('');
+      if (data.child) {
+        setActiveChildId(data.child.id);
+      }
+      toast.success('Dziecko zostało dodane');
+    },
+    onError: () => {
+      toast.error('Błąd podczas dodawania dziecka');
+    },
+  });
 
   const getCurrentSection = () => {
     if (location === '/dashboard' || location === '/dashboard/') return 'overview';
@@ -174,6 +201,84 @@ export default function ParentDashboard() {
     return <LoadingState />;
   }
 
+  const handleAddChild = () => {
+    if (newChildFirstName.trim() && newChildLastName.trim()) {
+      createChildMutation.mutate({
+        firstName: newChildFirstName.trim(),
+        lastName: newChildLastName.trim(),
+        dateOfBirth: newChildDateOfBirth || undefined,
+      });
+    }
+  };
+
+  const addChildDialog = (
+    <Dialog open={addChildDialogOpen} onOpenChange={setAddChildDialogOpen}>
+      <DialogContent className="sm:max-w-[425px]" data-testid="dialog-add-child">
+        <DialogHeader>
+          <DialogTitle>Dodaj dziecko</DialogTitle>
+          <DialogDescription>
+            Wprowadź dane dziecka, aby dodać je do swojego konta.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid gap-2">
+            <Label htmlFor="newChildFirstName">Imię *</Label>
+            <Input
+              id="newChildFirstName"
+              data-testid="input-child-firstname"
+              value={newChildFirstName}
+              onChange={(e) => setNewChildFirstName(e.target.value)}
+              placeholder="np. Jan"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="newChildLastName">Nazwisko *</Label>
+            <Input
+              id="newChildLastName"
+              data-testid="input-child-lastname"
+              value={newChildLastName}
+              onChange={(e) => setNewChildLastName(e.target.value)}
+              placeholder="np. Kowalski"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="newChildDateOfBirth">Data urodzenia</Label>
+            <Input
+              id="newChildDateOfBirth"
+              type="date"
+              data-testid="input-child-dob"
+              value={newChildDateOfBirth}
+              onChange={(e) => setNewChildDateOfBirth(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setAddChildDialogOpen(false)}
+            data-testid="btn-cancel-add-child"
+          >
+            Anuluj
+          </Button>
+          <Button
+            onClick={handleAddChild}
+            disabled={createChildMutation.isPending || !newChildFirstName.trim() || !newChildLastName.trim()}
+            data-testid="btn-save-add-child"
+          >
+            {createChildMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Dodawanie...
+              </>
+            ) : (
+              'Dodaj'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (children.length === 0 || !activeChild) {
     return (
       <Layout currentRole="parent">
@@ -182,11 +287,18 @@ export default function ParentDashboard() {
             <CardHeader>
               <CardTitle>Brak dzieci</CardTitle>
               <CardDescription>
-                Nie znaleziono żadnych dzieci przypisanych do Twojego konta. Skontaktuj się z administratorem, aby dodać dziecko.
+                Nie masz jeszcze żadnych zarejestrowanych dzieci. Kliknij przycisk poniżej, aby dodać dziecko.
               </CardDescription>
             </CardHeader>
+            <CardContent>
+              <Button onClick={() => setAddChildDialogOpen(true)} className="w-full gap-2" data-testid="btn-add-child-empty">
+                <Plus className="h-4 w-4" />
+                Dodaj dziecko
+              </Button>
+            </CardContent>
           </Card>
         </div>
+        {addChildDialog}
       </Layout>
     );
   }
@@ -224,6 +336,16 @@ export default function ParentDashboard() {
                 ))}
               </div>
             )}
+            
+            <Button 
+              variant="outline" 
+              onClick={() => setAddChildDialogOpen(true)}
+              data-testid="btn-add-child"
+              className="gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Dodaj dziecko
+            </Button>
             
             <Button 
               variant="outline" 
@@ -660,16 +782,10 @@ export default function ParentDashboard() {
               </Card>
             )}
           </>
-        ) : (
-          <Card>
-            <CardContent className="p-8 text-center text-muted-foreground">
-              <AlertCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>Nie masz jeszcze żadnych zarejestrowanych dzieci.</p>
-              <Button className="mt-4">Dodaj dziecko</Button>
-            </CardContent>
-          </Card>
-        )}
+        ) : null}
       </div>
+
+      {addChildDialog}
     </Layout>
   );
 }
