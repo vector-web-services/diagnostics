@@ -19,7 +19,7 @@ import { useAuth, useRequireAuth } from '@/hooks/useAuth';
 import { api, Child, LabTest, LabTestCatalog } from '@/lib/api';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
-import { ChildCard, AddChildDialog, EditChildDialog } from '../components';
+import { ChildCard, AddChildDialog, EditChildDialog, DeleteChildDialog } from '../components';
 
 const translateCategory = (cat: string | null | undefined) => {
   if (!cat) return 'Inne';
@@ -74,6 +74,9 @@ export default function ParentOverview() {
   const [editChildDateOfBirth, setEditChildDateOfBirth] = useState('');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+
+  const [deleteChildDialogOpen, setDeleteChildDialogOpen] = useState(false);
+  const [deletingChild, setDeletingChild] = useState<Child | null>(null);
 
   const createChildMutation = useMutation({
     mutationFn: (data: { firstName: string; lastName: string; dateOfBirth?: string }) => api.createChild(data),
@@ -252,7 +255,7 @@ export default function ParentOverview() {
 
         {activeChild && (
           <>
-            <ChildCard child={activeChild} onEdit={openEditDialog} />
+            <ChildCard child={activeChild} onEdit={openEditDialog} onDelete={(child) => { setDeletingChild(child); setDeleteChildDialogOpen(true); }} />
 
             {currentSection === 'documents' && (
               <div className="space-y-4">
@@ -305,6 +308,20 @@ export default function ParentOverview() {
 
       <AddChildDialog open={addChildDialogOpen} onOpenChange={setAddChildDialogOpen} firstName={newChildFirstName} setFirstName={setNewChildFirstName} lastName={newChildLastName} setLastName={setNewChildLastName} dateOfBirth={newChildDateOfBirth} setDateOfBirth={setNewChildDateOfBirth} onSubmit={handleAddChild} isPending={createChildMutation.isPending} />
       <EditChildDialog open={editChildDialogOpen} onOpenChange={setEditChildDialogOpen} firstName={editChildFirstName} setFirstName={setEditChildFirstName} lastName={editChildLastName} setLastName={setEditChildLastName} dateOfBirth={editChildDateOfBirth} setDateOfBirth={setEditChildDateOfBirth} avatarPreview={avatarPreview} onAvatarChange={handleAvatarChange} onSubmit={handleEditChild} onClose={closeEditDialog} isPending={updateChildMutation.isPending} />
+      <DeleteChildDialog 
+        open={deleteChildDialogOpen} 
+        onOpenChange={setDeleteChildDialogOpen} 
+        child={deletingChild} 
+        onDeleted={() => { 
+          queryClient.invalidateQueries({ queryKey: ['children'] }); 
+          setActiveChildId(null);
+          toast.success('Dziecko zostało usunięte'); 
+        }} 
+        onUpdated={() => { 
+          queryClient.invalidateQueries({ queryKey: ['children'] }); 
+          toast.success('Status usunięcia został zaktualizowany'); 
+        }} 
+      />
     </BaseLayout>
   );
 }

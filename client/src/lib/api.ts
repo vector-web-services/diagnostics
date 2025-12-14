@@ -99,6 +99,37 @@ export const api = {
     return handleResponse<{ child: Child }>(response);
   },
 
+  async checkChildCanDelete(childId: number) {
+    const response = await fetch(`${API_BASE}/children/${childId}/can-delete`, {
+      credentials: "include",
+    });
+    return handleResponse<ChildDeletionInfo>(response);
+  },
+
+  async deleteChild(childId: number) {
+    const response = await fetch(`${API_BASE}/children/${childId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    return handleResponse<{ success: boolean; message: string }>(response);
+  },
+
+  async requestChildDeletion(childId: number) {
+    const response = await fetch(`${API_BASE}/children/${childId}/request-deletion`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return handleResponse<{ success: boolean; child: Child; message: string }>(response);
+  },
+
+  async cancelChildDeletion(childId: number) {
+    const response = await fetch(`${API_BASE}/children/${childId}/cancel-deletion`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return handleResponse<{ success: boolean; child: Child; message: string }>(response);
+  },
+
   async getDocuments(childId: number) {
     const response = await fetch(`${API_BASE}/children/${childId}/documents`, {
       credentials: "include",
@@ -472,6 +503,24 @@ export interface Child {
   diagnosisDate?: string | null;
   stage?: string | null;
   avatar?: string | null;
+  deletionRequestedAt?: string | null;
+  deletionScheduledFor?: string | null;
+  deletionStatus?: string | null;
+}
+
+export interface ChildDeletionInfo {
+  canDeleteImmediately: boolean;
+  hasHistory: boolean;
+  details: {
+    documents: number;
+    labTests: number;
+    messages: number;
+    timeline: number;
+    consultations: number;
+    assignments: number;
+  };
+  deletionStatus?: string | null;
+  deletionScheduledFor?: string | null;
 }
 
 export interface Document {

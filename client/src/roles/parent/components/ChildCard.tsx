@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
-import { Pencil } from 'lucide-react';
+import { Pencil, Trash2, AlertTriangle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import { Child } from '@/lib/api';
@@ -26,12 +26,25 @@ const translateCategory = (cat: string | null | undefined) => {
 interface ChildCardProps {
   child: Child;
   onEdit: (child: Child) => void;
+  onDelete: (child: Child) => void;
 }
 
-export default function ChildCard({ child, onEdit }: ChildCardProps) {
+export default function ChildCard({ child, onEdit, onDelete }: ChildCardProps) {
+  const hasPendingDeletion = child.deletionStatus === 'scheduled';
+
   return (
-    <Card className="bg-gradient-to-br from-primary/5 to-transparent border-primary/20">
+    <Card className={`bg-gradient-to-br from-primary/5 to-transparent border-primary/20 ${hasPendingDeletion ? 'border-amber-500/50' : ''}`}>
       <CardContent className="p-6">
+        {hasPendingDeletion && (
+          <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-amber-800">
+            <Clock className="h-4 w-4" />
+            <span className="text-sm">
+              Usunięcie zaplanowane na {child.deletionScheduledFor 
+                ? format(new Date(child.deletionScheduledFor), 'd MMMM yyyy', { locale: pl })
+                : 'wkrótce'}
+            </span>
+          </div>
+        )}
         <div className="flex flex-col md:flex-row gap-6 items-start">
           <Avatar className="h-20 w-20 border-4 border-background shadow-lg">
             <AvatarImage src={child.avatar || undefined} />
@@ -54,6 +67,15 @@ export default function ChildCard({ child, onEdit }: ChildCardProps) {
                 className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
               >
                 <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDelete(child)}
+                data-testid="btn-delete-child"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 className="h-4 w-4" />
               </Button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 text-sm">
