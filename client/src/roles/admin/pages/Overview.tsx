@@ -1587,136 +1587,66 @@ export default function AdminOverview() {
                   ) : (
                     <>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpHost">Host SMTP</Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="smtpHost"
-                              data-testid="input-smtp-host"
-                              value={smtpHost}
-                              onChange={(e) => setSmtpHost(e.target.value)}
-                              placeholder="smtp.example.com"
-                              className="flex-1"
-                            />
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_host', value: smtpHost })}
-                              disabled={updateAdminSettingMutation.isPending || !smtpHost.trim()}
-                              data-testid="button-save-smtp-host"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </div>
+                          <Input
+                            id="smtpHost"
+                            data-testid="input-smtp-host"
+                            value={smtpHost}
+                            onChange={(e) => setSmtpHost(e.target.value)}
+                            placeholder="smtp.example.com"
+                          />
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpPort">Port SMTP</Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="smtpPort"
-                              data-testid="input-smtp-port"
-                              value={smtpPort}
-                              onChange={(e) => setSmtpPort(e.target.value)}
-                              placeholder="587"
-                              className="flex-1"
-                            />
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_port', value: smtpPort })}
-                              disabled={updateAdminSettingMutation.isPending || !smtpPort.trim()}
-                              data-testid="button-save-smtp-port"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </div>
+                          <Input
+                            id="smtpPort"
+                            data-testid="input-smtp-port"
+                            value={smtpPort}
+                            onChange={(e) => setSmtpPort(e.target.value)}
+                            placeholder="587"
+                          />
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpUser">Nazwa użytkownika</Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="smtpUser"
-                              data-testid="input-smtp-user"
-                              value={smtpUser}
-                              onChange={(e) => setSmtpUser(e.target.value)}
-                              placeholder="user@example.com"
-                              className="flex-1"
-                            />
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_user', value: smtpUser })}
-                              disabled={updateAdminSettingMutation.isPending || !smtpUser.trim()}
-                              data-testid="button-save-smtp-user"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </div>
+                          <Input
+                            id="smtpUser"
+                            data-testid="input-smtp-user"
+                            value={smtpUser}
+                            onChange={(e) => setSmtpUser(e.target.value)}
+                            placeholder="user@example.com"
+                          />
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpPassword">Hasło SMTP</Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="smtpPassword"
-                              type="password"
-                              data-testid="input-smtp-password"
-                              value={smtpPassword}
-                              onChange={(e) => setSmtpPassword(e.target.value)}
-                              placeholder="••••••••"
-                              className="flex-1"
-                            />
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_password', value: smtpPassword })}
-                              disabled={updateAdminSettingMutation.isPending || !smtpPassword.trim()}
-                              data-testid="button-save-smtp-password"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </div>
+                          <Input
+                            id="smtpPassword"
+                            type="password"
+                            data-testid="input-smtp-password"
+                            value={smtpPassword}
+                            onChange={(e) => setSmtpPassword(e.target.value)}
+                            placeholder="••••••••"
+                          />
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpFromEmail">Email nadawcy</Label>
-                          <div className="flex gap-2">
-                            <Input
-                              id="smtpFromEmail"
-                              type="email"
-                              data-testid="input-smtp-from-email"
-                              value={smtpFromEmail}
-                              onChange={(e) => setSmtpFromEmail(e.target.value)}
-                              placeholder="noreply@example.com"
-                              className="flex-1"
-                            />
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_from_email', value: smtpFromEmail })}
-                              disabled={updateAdminSettingMutation.isPending || !isValidEmail(smtpFromEmail)}
-                              data-testid="button-save-smtp-from-email"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </div>
+                          <Input
+                            id="smtpFromEmail"
+                            type="email"
+                            data-testid="input-smtp-from-email"
+                            value={smtpFromEmail}
+                            onChange={(e) => setSmtpFromEmail(e.target.value)}
+                            placeholder="noreply@example.com"
+                          />
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           <Label htmlFor="smtpSecure">Bezpieczne połączenie (SSL/TLS)</Label>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 h-10">
                             <Checkbox
                               id="smtpSecure"
                               checked={smtpSecure}
@@ -1726,20 +1656,40 @@ export default function AdminOverview() {
                             <span className="text-sm text-muted-foreground">
                               {smtpSecure ? 'Włączone' : 'Wyłączone'}
                             </span>
-                            <Button
-                              onClick={() => updateAdminSettingMutation.mutate({ key: 'smtp_secure', value: smtpSecure.toString() })}
-                              disabled={updateAdminSettingMutation.isPending}
-                              size="sm"
-                              data-testid="button-save-smtp-secure"
-                            >
-                              {updateAdminSettingMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Save className="h-4 w-4" />
-                              )}
-                            </Button>
                           </div>
                         </div>
+                      </div>
+
+                      <div className="flex justify-end pt-4">
+                        <Button
+                          onClick={async () => {
+                            try {
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_host', value: smtpHost });
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_port', value: smtpPort });
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_user', value: smtpUser });
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_password', value: smtpPassword });
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_from_email', value: smtpFromEmail });
+                              await updateAdminSettingMutation.mutateAsync({ key: 'smtp_secure', value: smtpSecure.toString() });
+                              toast.success("Ustawienia SMTP zostały zapisane");
+                            } catch (error) {
+                              toast.error("Błąd podczas zapisywania ustawień SMTP");
+                            }
+                          }}
+                          disabled={updateAdminSettingMutation.isPending || !smtpHost.trim() || !smtpPort.trim()}
+                          data-testid="button-save-all-smtp"
+                        >
+                          {updateAdminSettingMutation.isPending ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Zapisywanie...
+                            </>
+                          ) : (
+                            <>
+                              <Save className="mr-2 h-4 w-4" />
+                              Zapisz ustawienia SMTP
+                            </>
+                          )}
+                        </Button>
                       </div>
 
                       <div className="border-t pt-4">
