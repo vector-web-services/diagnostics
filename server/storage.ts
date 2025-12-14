@@ -21,6 +21,8 @@ import {
   type InsertSpecialistAssignment,
   type Payment,
   type InsertPayment,
+  type AppSetting,
+  type InsertAppSetting,
   users,
   parents,
   children,
@@ -32,10 +34,11 @@ import {
   consultations,
   specialistAssignments,
   consultationAllowance,
-  payments
+  payments,
+  appSettings
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, count } from "drizzle-orm";
+import { eq, and, desc, count, isNull, not } from "drizzle-orm";
 
 export interface AdminStats {
   totalParents: number;
@@ -123,6 +126,16 @@ export interface IStorage {
   getPaymentByWooOrderId(wooOrderId: string): Promise<Payment | undefined>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined>;
+  
+  // App settings methods
+  getSetting(key: string): Promise<AppSetting | undefined>;
+  setSetting(key: string, value: string, updatedBy?: number): Promise<AppSetting>;
+  
+  // Lab catalog sync methods
+  getAllCatalogTests(): Promise<LabTestCatalog[]>;
+  getCatalogTestByWooProductId(wooProductId: string): Promise<LabTestCatalog | undefined>;
+  upsertCatalogTest(test: InsertLabTestCatalog): Promise<LabTestCatalog>;
+  deactivateMissingCatalogTests(activeWooProductIds: string[]): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -388,6 +401,76 @@ export class DatabaseStorage implements IStorage {
   async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined> {
     const [payment] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
     return payment || undefined;
+  }
+
+  // App settings methods
+  async getSetting(key: string): Promise<AppSetting | undefined> {
+    const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+    return setting || undefined;
+  }
+
+  async setSetting(key: string, value: string, updatedBy?: number): Promise<AppSetting> {
+    const existing = await this.getSetting(key);
+    if (existing) {
+      const [updated] = await db.update(appSettings)
+        .set({ value, updatedBy, updatedAt: new Date() })
+        .where(eq(appSettings.key, key))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(appSettings)
+      .values({ key, value, updatedBy })
+      .returning();
+    return created;
+  }
+
+  // Lab catalog sync methods
+  async getAllCatalogTests(): Promise<LabTestCatalog[]> {
+    return await db.select().from(labTestCatalog).orderBy(labTestCatalog.testName);
+  }
+
+  async getCatalogTestByWooProductId(wooProductId: string): Promise<LabTestCatalog | undefined> {
+    const [test] = await db.select().from(labTestCatalog).where(eq(labTestCatalog.wooProductId, wooProductId));
+    return test || undefined;
+  }
+
+  async upsertCatalogTest(test: InsertLabTestCatalog): Promise<LabTestCatalog> {
+    if (test.wooProductId) {
+      const existing = await this.getCatalogTestByWooProductId(test.wooProductId);
+      if (existing) {
+        const [updated] = await db.update(labTestCatalog)
+          .set({ ...test, updatedAt: new Date() })
+          .where(eq(labTestCatalog.wooProductId, test.wooProductId))
+          .returning();
+        return updated;
+      }
+    }
+    const [created] = await db.insert(labTestCatalog).values(test).returning();
+    return created;
+  }
+
+  async deactivateMissingCatalogTests(activeWooProductIds: string[]): Promise<number> {
+    if (activeWooProductIds.length === 0) {
+      const result = await db.update(labTestCatalog)
+        .set({ isActive: false, updatedAt: new Date() })
+        .where(not(isNull(labTestCatalog.wooProductId)));
+      return 0;
+    }
+    
+    const allWooTests = await db.select()
+      .from(labTestCatalog)
+      .where(not(isNull(labTestCatalog.wooProductId)));
+    
+    let deactivatedCount = 0;
+    for (const test of allWooTests) {
+      if (test.wooProductId && !activeWooProductIds.includes(test.wooProductId)) {
+        await db.update(labTestCatalog)
+          .set({ isActive: false, updatedAt: new Date() })
+          .where(eq(labTestCatalog.id, test.id));
+        deactivatedCount++;
+      }
+    }
+    return deactivatedCount;
   }
 }
 

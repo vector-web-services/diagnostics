@@ -107,14 +107,20 @@ export type Document = typeof documents.$inferSelect;
 // ==================== LAB TEST CATALOG TABLE ====================
 export const labTestCatalog = pgTable("lab_test_catalog", {
   id: serial("id").primaryKey(),
+  wooProductId: text("woo_product_id").unique(),
   testName: text("test_name").notNull(),
   testCode: text("test_code"),
+  sku: text("sku"),
   category: text("category"),
   description: text("description"),
   price: decimal("price", { precision: 10, scale: 2 }),
+  currency: text("currency").default("PLN"),
   laboratory: text("laboratory"),
   turnaroundDays: integer("turnaround_days"),
+  imageUrl: text("image_url"),
+  stockStatus: text("stock_status"),
   isActive: boolean("is_active").default(true),
+  lastSyncedAt: timestamp("last_synced_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -126,6 +132,24 @@ export const insertLabTestCatalogSchema = createInsertSchema(labTestCatalog).omi
 });
 export type InsertLabTestCatalog = z.infer<typeof insertLabTestCatalogSchema>;
 export type LabTestCatalog = typeof labTestCatalog.$inferSelect;
+
+// ==================== APP SETTINGS TABLE ====================
+export const appSettings = pgTable("app_settings", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value"),
+  updatedBy: integer("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertAppSettingSchema = createInsertSchema(appSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertAppSetting = z.infer<typeof insertAppSettingSchema>;
+export type AppSetting = typeof appSettings.$inferSelect;
 
 // ==================== LAB TESTS TABLE ====================
 export const labTests = pgTable("lab_tests", {
