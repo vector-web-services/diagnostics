@@ -65,7 +65,7 @@ export default function AdminDashboard() {
   // Map URL paths to tab values
   const getTabFromPath = () => {
     if (location.includes('/admin/users')) return 'parents';
-    if (location.includes('/admin/catalog')) return 'settings';
+    if (location.includes('/admin/catalog')) return 'catalog';
     if (location.includes('/admin/settings')) return 'settings';
     return 'overview';
   };
@@ -82,6 +82,7 @@ export default function AdminDashboard() {
     // Update URL when tab changes
     if (value === 'overview') setLocation('/admin');
     else if (value === 'parents' || value === 'children' || value === 'specialists' || value === 'assignments' || value === 'documents') setLocation('/admin/users');
+    else if (value === 'catalog') setLocation('/admin/catalog');
     else if (value === 'settings') setLocation('/admin/settings');
   };
 
@@ -232,13 +233,14 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7" data-testid="tabs-admin">
+          <TabsList className="grid w-full grid-cols-8" data-testid="tabs-admin">
             <TabsTrigger value="overview" data-testid="tab-overview">Przegląd</TabsTrigger>
             <TabsTrigger value="parents" data-testid="tab-parents">Rodzice</TabsTrigger>
             <TabsTrigger value="children" data-testid="tab-children">Dzieci</TabsTrigger>
             <TabsTrigger value="specialists" data-testid="tab-specialists">Specjaliści</TabsTrigger>
             <TabsTrigger value="assignments" data-testid="tab-assignments">Przypisania</TabsTrigger>
             <TabsTrigger value="documents" data-testid="tab-documents">Dokumenty</TabsTrigger>
+            <TabsTrigger value="catalog" data-testid="tab-catalog">Katalog</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">Ustawienia</TabsTrigger>
           </TabsList>
 
@@ -658,6 +660,89 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="catalog" className="space-y-6">
+            <Card data-testid="card-lab-test-catalog">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Katalog Badań Laboratoryjnych</CardTitle>
+                  <CardDescription>Wszystkie badania w systemie (zsynchronizowane z WooCommerce)</CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={catalogFilter === 'all' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('all')}
+                    data-testid="filter-all"
+                  >
+                    Wszystkie
+                  </Button>
+                  <Button
+                    variant={catalogFilter === 'active' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('active')}
+                    data-testid="filter-active"
+                  >
+                    Aktywne
+                  </Button>
+                  <Button
+                    variant={catalogFilter === 'inactive' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCatalogFilter('inactive')}
+                    data-testid="filter-inactive"
+                  >
+                    Nieaktywne
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {catalogLoading ? (
+                  <LoadingSpinner />
+                ) : filteredCatalogTests.length === 0 ? (
+                  <EmptyState message="Brak badań w katalogu. Przeprowadź synchronizację w Ustawieniach." />
+                ) : (
+                  <Table data-testid="table-catalog">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nazwa Badania</TableHead>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>Cena</TableHead>
+                        <TableHead>Status Magazynu</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Ostatnia Synchronizacja</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCatalogTests.map((test: LabTestCatalogItem) => (
+                        <TableRow key={test.id} data-testid={`row-catalog-${test.id}`}>
+                          <TableCell className="font-medium">{test.testName}</TableCell>
+                          <TableCell>{test.sku || '-'}</TableCell>
+                          <TableCell>
+                            {test.price ? `${test.price} ${test.currency || 'PLN'}` : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={test.stockStatus === 'instock' ? 'default' : 'secondary'}>
+                              {test.stockStatus === 'instock' ? 'Dostępne' : 'Niedostępne'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={test.isActive ? 'default' : 'outline'}>
+                              {test.isActive ? 'Aktywne' : 'Nieaktywne'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {test.lastSyncedAt 
+                              ? new Date(test.lastSyncedAt).toLocaleDateString('pl-PL')
+                              : '-'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="settings" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card data-testid="card-woocommerce-settings">
@@ -786,87 +871,6 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
             </div>
-
-            <Card data-testid="card-lab-test-catalog">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle>Katalog Badań Laboratoryjnych</CardTitle>
-                  <CardDescription>Wszystkie badania w systemie (zsynchronizowane z WooCommerce)</CardDescription>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant={catalogFilter === 'all' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setCatalogFilter('all')}
-                    data-testid="filter-all"
-                  >
-                    Wszystkie
-                  </Button>
-                  <Button
-                    variant={catalogFilter === 'active' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setCatalogFilter('active')}
-                    data-testid="filter-active"
-                  >
-                    Aktywne
-                  </Button>
-                  <Button
-                    variant={catalogFilter === 'inactive' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setCatalogFilter('inactive')}
-                    data-testid="filter-inactive"
-                  >
-                    Nieaktywne
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {catalogLoading ? (
-                  <LoadingSpinner />
-                ) : filteredCatalogTests.length === 0 ? (
-                  <EmptyState message="Brak badań w katalogu. Przeprowadź synchronizację." />
-                ) : (
-                  <Table data-testid="table-catalog">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Nazwa Badania</TableHead>
-                        <TableHead>SKU</TableHead>
-                        <TableHead>Cena</TableHead>
-                        <TableHead>Status Magazynu</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Ostatnia Synchronizacja</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredCatalogTests.map((test: LabTestCatalogItem) => (
-                        <TableRow key={test.id} data-testid={`row-catalog-${test.id}`}>
-                          <TableCell className="font-medium">{test.testName}</TableCell>
-                          <TableCell>{test.sku || '-'}</TableCell>
-                          <TableCell>
-                            {test.price ? `${test.price} ${test.currency || 'PLN'}` : '-'}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={test.stockStatus === 'instock' ? 'default' : 'secondary'}>
-                              {test.stockStatus === 'instock' ? 'Dostępne' : 'Niedostępne'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={test.isActive ? 'default' : 'outline'}>
-                              {test.isActive ? 'Aktywne' : 'Nieaktywne'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            {test.lastSyncedAt 
-                              ? new Date(test.lastSyncedAt).toLocaleDateString('pl-PL')
-                              : '-'}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
           </TabsContent>
         </Tabs>
       </div>
