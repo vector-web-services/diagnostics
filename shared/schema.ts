@@ -87,6 +87,8 @@ export const documents = pgTable("documents", {
   uploadedBy: integer("uploaded_by").notNull().references(() => users.id),
   fileName: text("file_name").notNull(), // stored filename with hash
   originalName: text("original_name").notNull(), // original upload name
+  filePath: text("file_path"), // full path/key for storage (local path or Azure blob path)
+  storageProvider: text("storage_provider").default("local"), // 'local' or 'azure'
   fileType: text("file_type"),
   fileSize: bigint("file_size", { mode: "number" }),
   category: text("category"), // medical_records, lab_results, prescriptions, reports
