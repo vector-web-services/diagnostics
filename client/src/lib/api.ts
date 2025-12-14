@@ -225,6 +225,23 @@ export const api = {
     });
     return handleResponse<{ children: Child[] }>(response);
   },
+
+  async getPayments(childId: number) {
+    const response = await fetch(`${API_BASE}/children/${childId}/payments`, {
+      credentials: "include",
+    });
+    return handleResponse<{ payments: Payment[] }>(response);
+  },
+
+  async createCheckout(data: { childId: number; labTestId?: number; productType?: string; amount?: string }) {
+    const response = await fetch(`${API_BASE}/checkout/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return handleResponse<{ payment: Payment; checkoutUrl: string }>(response);
+  },
 };
 
 export interface User {
@@ -346,4 +363,20 @@ export interface SpecialistAssignment {
   specialistId: number;
   assignedAt: string;
   isActive: boolean;
+}
+
+export interface Payment {
+  id: number;
+  wooOrderId?: string | null;
+  userId: number;
+  childId: number;
+  labTestId?: number | null;
+  portalProductId?: string | null;
+  productType?: string | null;
+  amount?: string | null;
+  currency?: string | null;
+  status?: string | null;
+  checkoutUrl?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
 }
