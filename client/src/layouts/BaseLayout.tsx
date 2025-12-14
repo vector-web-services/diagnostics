@@ -14,7 +14,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import ContactDialog from '@/features/shared/ContactDialog';
+import ContactDialog from '@/components/ContactDialog';
 import AppLogo from '@/components/ui/AppLogo';
 import { 
   DropdownMenu, 
