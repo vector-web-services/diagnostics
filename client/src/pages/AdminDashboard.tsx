@@ -139,7 +139,7 @@ export default function AdminDashboard() {
   });
 
   const syncLabTestsMutation = useMutation({
-    mutationFn: () => api.syncLabTests(),
+    mutationFn: (categoryIds: number[]) => api.syncLabTests(categoryIds),
     onSuccess: (data) => {
       setSyncResult({ syncedCount: data.syncedCount, deactivatedCount: data.deactivatedCount });
       queryClient.invalidateQueries({ queryKey: ['labTestSettings'] });
@@ -195,7 +195,7 @@ export default function AdminDashboard() {
 
   const handleSync = () => {
     setSyncResult(null);
-    syncLabTestsMutation.mutate();
+    syncLabTestsMutation.mutate(selectedCategoryIds);
   };
 
   useEffect(() => {

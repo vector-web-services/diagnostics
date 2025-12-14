@@ -821,12 +821,19 @@ export async function registerRoutes(
         return res.status(503).json({ message: "WooCommerce nie jest skonfigurowany" });
       }
 
-      const categorySetting = await storage.getSetting("woocommerce_lab_test_categories");
-      const categoryIds = categorySetting?.value ? JSON.parse(categorySetting.value) : [];
+      // Accept categoryIds from request body, or fall back to saved settings
+      let categoryIds = req.body.categoryIds;
+      if (!categoryIds || categoryIds.length === 0) {
+        const categorySetting = await storage.getSetting("woocommerce_lab_test_categories");
+        categoryIds = categorySetting?.value ? JSON.parse(categorySetting.value) : [];
+      }
 
       if (categoryIds.length === 0) {
-        return res.status(400).json({ message: "Najpierw skonfiguruj kategorie produktów" });
+        return res.status(400).json({ message: "Najpierw wybierz kategorie produktów" });
       }
+      
+      // Save the categories before syncing
+      await storage.setSetting("woocommerce_lab_test_categories", JSON.stringify(categoryIds), user.id);
 
       const products = await wooClient.getProductsByCategory(categoryIds);
       

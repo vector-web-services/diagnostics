@@ -267,10 +267,12 @@ export const api = {
     return handleResponse<{ message: string; categoryIds: number[] }>(response);
   },
 
-  async syncLabTests() {
+  async syncLabTests(categoryIds: number[]) {
     const response = await fetch(`${API_BASE}/admin/lab-tests/sync`, {
       method: "POST",
       credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ categoryIds }),
     });
     return handleResponse<{ message: string; syncedCount: number; deactivatedCount: number }>(response);
   },
