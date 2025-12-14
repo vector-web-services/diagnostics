@@ -8,6 +8,32 @@ import { storage } from "./storage";
 import { requireAuth, requireRole } from "./middleware";
 import { insertUserSchema, insertParentSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import { z } from "zod";
+
+const updateSpecialistSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.string().email().optional(),
+  specialty: z.string().optional(),
+  phone: z.string().optional(),
+  clinicName: z.string().optional(),
+  clinicAddress: z.string().optional(),
+});
+
+const updateChildSchema = z.object({
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
+  dateOfBirth: z.string().optional(),
+  diagnosis: z.string().optional(),
+  stage: z.enum(['Initial', 'Assessment', 'Treatment', 'Follow-up']).optional(),
+});
+
+const updateParentSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.string().email().optional(),
+  phone: z.string().optional(),
+  city: z.string().optional(),
+  portalAccessGranted: z.boolean().optional(),
+});
 import { upload, UPLOADS_PATH } from "./upload";
 import { createWooCommerceClient } from "./woocommerce";
 
@@ -1005,24 +1031,43 @@ export async function registerRoutes(
   app.put("/api/admin/specialists/:userId", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const userId = parseInt(req.params.userId);
-      const { name, email, specialty, phone, clinicName, clinicAddress } = req.body;
+      
+      // Validate request body with Zod
+      const validation = updateSpecialistSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: fromZodError(validation.error).message 
+        });
+      }
+      
+      const { name, email, specialty, phone, clinicName, clinicAddress } = validation.data;
 
-      // Update user name/email if provided
-      if (name || email) {
-        const user = await storage.getUser(userId);
-        if (!user) {
-          return res.status(404).json({ message: "Użytkownik nie znaleziony" });
-        }
-        await storage.updateUser(userId, { name: name || user.name, email: email || user.email });
+      // Get existing user
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "Użytkownik nie znaleziony" });
       }
 
+      // Build update object only with provided fields
+      const userUpdateData: { name?: string; email?: string } = {};
+      if (name && name.trim()) userUpdateData.name = name;
+      if (email && email.trim()) userUpdateData.email = email;
+      
+      // Update user if there are changes
+      if (Object.keys(userUpdateData).length > 0) {
+        await storage.updateUser(userId, userUpdateData);
+      }
+
+      // Get existing profile to preserve non-updated fields
+      const existingProfile = await storage.getSpecialistProfile(userId);
+      
       // Update or create specialist profile
       await storage.upsertSpecialistProfile({
         userId,
-        specialty: specialty || null,
-        phone: phone || null,
-        clinicName: clinicName || null,
-        clinicAddress: clinicAddress || null,
+        specialty: specialty !== undefined && specialty.trim() ? specialty : (existingProfile?.specialty || null),
+        phone: phone !== undefined && phone.trim() ? phone : (existingProfile?.phone || null),
+        clinicName: clinicName !== undefined && clinicName.trim() ? clinicName : (existingProfile?.clinicName || null),
+        clinicAddress: clinicAddress !== undefined && clinicAddress.trim() ? clinicAddress : (existingProfile?.clinicAddress || null),
       });
 
       res.json({ message: "Profil specjalisty zaktualizowany" });
@@ -1036,21 +1081,31 @@ export async function registerRoutes(
   app.put("/api/admin/children/:id", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const childId = parseInt(req.params.id);
-      const { firstName, lastName, dateOfBirth, diagnosis, stage } = req.body;
+      
+      // Validate request body with Zod
+      const validation = updateChildSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: fromZodError(validation.error).message 
+        });
+      }
+      
+      const { firstName, lastName, dateOfBirth, diagnosis, stage } = validation.data;
 
       const child = await storage.getChild(childId);
       if (!child) {
         return res.status(404).json({ message: "Dziecko nie znalezione" });
       }
 
-      const updated = await storage.updateChild(childId, {
-        firstName: firstName ?? child.firstName,
-        lastName: lastName ?? child.lastName,
-        dateOfBirth: dateOfBirth ?? child.dateOfBirth,
-        diagnosis: diagnosis ?? child.diagnosis,
-        stage: stage ?? child.stage,
-      });
+      // Build update object only with non-empty provided fields
+      const updateData: Record<string, unknown> = {};
+      if (firstName && firstName.trim()) updateData.firstName = firstName;
+      if (lastName && lastName.trim()) updateData.lastName = lastName;
+      if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth || child.dateOfBirth;
+      if (diagnosis !== undefined) updateData.diagnosis = diagnosis || child.diagnosis;
+      if (stage !== undefined) updateData.stage = stage || child.stage;
 
+      const updated = await storage.updateChild(childId, updateData);
       res.json({ child: updated });
     } catch (error) {
       console.error("Update child error:", error);
@@ -1062,27 +1117,46 @@ export async function registerRoutes(
   app.put("/api/admin/parents/:id", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const parentId = parseInt(req.params.id);
-      const { name, email, phone, city, portalAccessGranted } = req.body;
+      
+      // Validate request body with Zod
+      const validation = updateParentSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: fromZodError(validation.error).message 
+        });
+      }
+      
+      const { name, email, phone, city, portalAccessGranted } = validation.data;
 
       const parent = await storage.getParent(parentId);
       if (!parent) {
         return res.status(404).json({ message: "Rodzic nie znaleziony" });
       }
 
-      // Update user name/email if provided
-      if (name || email) {
+      // Build user update object only with non-empty provided fields
+      const userUpdateData: { name?: string; email?: string } = {};
+      if (name && name.trim()) userUpdateData.name = name;
+      if (email && email.trim()) userUpdateData.email = email;
+      
+      // Update user if there are changes
+      if (Object.keys(userUpdateData).length > 0) {
         const user = await storage.getUser(parent.userId);
         if (user) {
-          await storage.updateUser(parent.userId, { name: name || user.name, email: email || user.email });
+          await storage.updateUser(parent.userId, userUpdateData);
         }
       }
 
-      // Update parent profile
-      const updated = await storage.updateParent(parentId, {
-        phone: phone ?? parent.phone,
-        city: city ?? parent.city,
-        portalAccessGranted: portalAccessGranted ?? parent.portalAccessGranted,
-      });
+      // Build parent update object only with provided fields
+      const parentUpdateData: Record<string, unknown> = {};
+      if (phone !== undefined && phone.trim()) parentUpdateData.phone = phone;
+      if (city !== undefined && city.trim()) parentUpdateData.city = city;
+      if (portalAccessGranted !== undefined) parentUpdateData.portalAccessGranted = portalAccessGranted;
+
+      // Only update parent if there are changes
+      let updated = parent;
+      if (Object.keys(parentUpdateData).length > 0) {
+        updated = await storage.updateParent(parentId, parentUpdateData);
+      }
 
       res.json({ parent: updated });
     } catch (error) {

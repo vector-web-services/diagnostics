@@ -79,6 +79,34 @@ export default function AdminDashboard() {
   const [newUserName, setNewUserName] = useState('');
   const [newUserRole, setNewUserRole] = useState<string>('');
 
+  // Edit Specialist Dialog State
+  const [editSpecialistDialogOpen, setEditSpecialistDialogOpen] = useState(false);
+  const [editingSpecialist, setEditingSpecialist] = useState<SpecialistWithProfile | null>(null);
+  const [editSpecialistName, setEditSpecialistName] = useState('');
+  const [editSpecialistEmail, setEditSpecialistEmail] = useState('');
+  const [editSpecialistSpecialty, setEditSpecialistSpecialty] = useState('');
+  const [editSpecialistPhone, setEditSpecialistPhone] = useState('');
+  const [editSpecialistClinicName, setEditSpecialistClinicName] = useState('');
+  const [editSpecialistClinicAddress, setEditSpecialistClinicAddress] = useState('');
+
+  // Edit Child Dialog State
+  const [editChildDialogOpen, setEditChildDialogOpen] = useState(false);
+  const [editingChild, setEditingChild] = useState<Child | null>(null);
+  const [editChildFirstName, setEditChildFirstName] = useState('');
+  const [editChildLastName, setEditChildLastName] = useState('');
+  const [editChildDateOfBirth, setEditChildDateOfBirth] = useState('');
+  const [editChildDiagnosis, setEditChildDiagnosis] = useState('');
+  const [editChildStage, setEditChildStage] = useState('');
+
+  // Edit Parent Dialog State
+  const [editParentDialogOpen, setEditParentDialogOpen] = useState(false);
+  const [editingParent, setEditingParent] = useState<ParentWithUser | null>(null);
+  const [editParentName, setEditParentName] = useState('');
+  const [editParentEmail, setEditParentEmail] = useState('');
+  const [editParentPhone, setEditParentPhone] = useState('');
+  const [editParentCity, setEditParentCity] = useState('');
+  const [editParentPortalAccess, setEditParentPortalAccess] = useState(false);
+
   // Map URL paths to tab values
   const getTabFromPath = () => {
     if (location.includes('/admin/users')) return 'parents';
@@ -301,6 +329,36 @@ export default function AdminDashboard() {
     },
   });
 
+  const updateSpecialistMutation = useMutation({
+    mutationFn: (data: { userId: number; name?: string; email?: string; specialty?: string; phone?: string; clinicName?: string; clinicAddress?: string }) => 
+      api.updateAdminSpecialist(data.userId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminSpecialists'] });
+      setEditSpecialistDialogOpen(false);
+      setEditingSpecialist(null);
+    },
+  });
+
+  const updateChildMutation = useMutation({
+    mutationFn: (data: { childId: number; firstName?: string; lastName?: string; dateOfBirth?: string; diagnosis?: string; stage?: string }) => 
+      api.updateAdminChild(data.childId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminChildren'] });
+      setEditChildDialogOpen(false);
+      setEditingChild(null);
+    },
+  });
+
+  const updateParentMutation = useMutation({
+    mutationFn: (data: { parentId: number; name?: string; email?: string; phone?: string; city?: string; portalAccessGranted?: boolean }) => 
+      api.updateAdminParent(data.parentId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminParents'] });
+      setEditParentDialogOpen(false);
+      setEditingParent(null);
+    },
+  });
+
   const stats = statsData?.stats;
   const parents = parentsData?.data || [];
   const children = childrenData?.data || [];
@@ -351,6 +409,95 @@ export default function AdminDashboard() {
         specialistId: parseInt(selectedSpecialistId),
       });
     }
+  };
+
+  const handleEditSpecialist = (item: SpecialistWithProfile) => {
+    setEditingSpecialist(item);
+    setEditSpecialistName(item.user.name);
+    setEditSpecialistEmail(item.user.email);
+    setEditSpecialistSpecialty(item.profile?.specialty || '');
+    setEditSpecialistPhone(item.profile?.phone || '');
+    setEditSpecialistClinicName(item.profile?.clinicName || '');
+    setEditSpecialistClinicAddress(item.profile?.clinicAddress || '');
+    setEditSpecialistDialogOpen(true);
+  };
+
+  const handleSaveSpecialist = () => {
+    if (!editingSpecialist) return;
+    
+    // Required field validation
+    if (!editSpecialistName.trim() || !editSpecialistEmail.trim()) {
+      return;
+    }
+    
+    // Only send fields with actual values
+    const data: Record<string, unknown> = { userId: editingSpecialist.user.id };
+    if (editSpecialistName.trim()) data.name = editSpecialistName.trim();
+    if (editSpecialistEmail.trim()) data.email = editSpecialistEmail.trim();
+    if (editSpecialistSpecialty.trim()) data.specialty = editSpecialistSpecialty.trim();
+    if (editSpecialistPhone.trim()) data.phone = editSpecialistPhone.trim();
+    if (editSpecialistClinicName.trim()) data.clinicName = editSpecialistClinicName.trim();
+    if (editSpecialistClinicAddress.trim()) data.clinicAddress = editSpecialistClinicAddress.trim();
+    
+    updateSpecialistMutation.mutate(data as { userId: number; name?: string; email?: string; specialty?: string; phone?: string; clinicName?: string; clinicAddress?: string });
+  };
+
+  const handleEditChild = (child: Child) => {
+    setEditingChild(child);
+    setEditChildFirstName(child.firstName);
+    setEditChildLastName(child.lastName);
+    setEditChildDateOfBirth(child.dateOfBirth || '');
+    setEditChildDiagnosis(child.diagnosis || '');
+    setEditChildStage(child.stage || '');
+    setEditChildDialogOpen(true);
+  };
+
+  const handleSaveChild = () => {
+    if (!editingChild) return;
+    
+    // Required field validation
+    if (!editChildFirstName.trim() || !editChildLastName.trim()) {
+      return;
+    }
+    
+    // Only send fields with actual values
+    const data: Record<string, unknown> = { childId: editingChild.id };
+    if (editChildFirstName.trim()) data.firstName = editChildFirstName.trim();
+    if (editChildLastName.trim()) data.lastName = editChildLastName.trim();
+    if (editChildDateOfBirth.trim()) data.dateOfBirth = editChildDateOfBirth.trim();
+    if (editChildDiagnosis.trim()) data.diagnosis = editChildDiagnosis.trim();
+    if (editChildStage.trim()) data.stage = editChildStage.trim();
+    
+    updateChildMutation.mutate(data as { childId: number; firstName?: string; lastName?: string; dateOfBirth?: string; diagnosis?: string; stage?: string });
+  };
+
+  const handleEditParent = (item: ParentWithUser) => {
+    setEditingParent(item);
+    setEditParentName(item.user.name);
+    setEditParentEmail(item.user.email);
+    setEditParentPhone(item.parent.phone || '');
+    setEditParentCity(item.parent.city || '');
+    setEditParentPortalAccess(item.parent.portalAccessGranted || false);
+    setEditParentDialogOpen(true);
+  };
+
+  const handleSaveParent = () => {
+    if (!editingParent) return;
+    
+    // Required field validation
+    if (!editParentName.trim() || !editParentEmail.trim()) {
+      return;
+    }
+    
+    // Only send fields with actual values
+    const data: Record<string, unknown> = { parentId: editingParent.parent.id };
+    if (editParentName.trim()) data.name = editParentName.trim();
+    if (editParentEmail.trim()) data.email = editParentEmail.trim();
+    if (editParentPhone.trim()) data.phone = editParentPhone.trim();
+    if (editParentCity.trim()) data.city = editParentCity.trim();
+    data.portalAccessGranted = editParentPortalAccess;
+    
+    updateParentMutation.mutate(data as { parentId: number; name?: string; email?: string; phone?: string; city?: string; portalAccessGranted?: boolean });
   };
 
   return (
@@ -665,6 +812,7 @@ export default function AdminDashboard() {
                         <TableHead>Telefon</TableHead>
                         <TableHead>Miasto</TableHead>
                         <TableHead>Dostęp do Portalu</TableHead>
+                        <TableHead>Akcje</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -678,6 +826,16 @@ export default function AdminDashboard() {
                             <Badge variant={item.parent.portalAccessGranted ? 'default' : 'secondary'}>
                               {item.parent.portalAccessGranted ? 'Aktywny' : 'Nieaktywny'}
                             </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEditParent(item)}
+                              data-testid={`button-edit-parent-${item.parent.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -707,6 +865,7 @@ export default function AdminDashboard() {
                         <TableHead>Data Urodzenia</TableHead>
                         <TableHead>Diagnoza</TableHead>
                         <TableHead>Etap</TableHead>
+                        <TableHead>Akcje</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -725,6 +884,16 @@ export default function AdminDashboard() {
                                  child.stage}
                               </Badge>
                             ) : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEditChild(child)}
+                              data-testid={`button-edit-child-${child.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -756,6 +925,7 @@ export default function AdminDashboard() {
                         <TableHead>Telefon</TableHead>
                         <TableHead>Klinika</TableHead>
                         <TableHead>Adres</TableHead>
+                        <TableHead>Akcje</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -767,6 +937,16 @@ export default function AdminDashboard() {
                           <TableCell>{item.profile?.phone || '-'}</TableCell>
                           <TableCell>{item.profile?.clinicName || '-'}</TableCell>
                           <TableCell>{item.profile?.clinicAddress || '-'}</TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEditSpecialist(item)}
+                              data-testid={`button-edit-specialist-${item.user.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -1153,6 +1333,269 @@ export default function AdminDashboard() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* Edit Specialist Dialog */}
+        <Dialog open={editSpecialistDialogOpen} onOpenChange={setEditSpecialistDialogOpen}>
+          <DialogContent className="sm:max-w-[500px]" data-testid="dialog-edit-specialist">
+            <DialogHeader>
+              <DialogTitle>Edytuj Specjalistę</DialogTitle>
+              <DialogDescription>
+                Zaktualizuj dane specjalisty w systemie.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistName">Imię i Nazwisko</Label>
+                <Input
+                  id="editSpecialistName"
+                  data-testid="input-edit-specialist-name"
+                  value={editSpecialistName}
+                  onChange={(e) => setEditSpecialistName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistEmail">Email</Label>
+                <Input
+                  id="editSpecialistEmail"
+                  type="email"
+                  data-testid="input-edit-specialist-email"
+                  value={editSpecialistEmail}
+                  onChange={(e) => setEditSpecialistEmail(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistSpecialty">Specjalność</Label>
+                <Input
+                  id="editSpecialistSpecialty"
+                  data-testid="input-edit-specialist-specialty"
+                  value={editSpecialistSpecialty}
+                  onChange={(e) => setEditSpecialistSpecialty(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistPhone">Telefon</Label>
+                <Input
+                  id="editSpecialistPhone"
+                  data-testid="input-edit-specialist-phone"
+                  value={editSpecialistPhone}
+                  onChange={(e) => setEditSpecialistPhone(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistClinicName">Nazwa Kliniki</Label>
+                <Input
+                  id="editSpecialistClinicName"
+                  data-testid="input-edit-specialist-clinic-name"
+                  value={editSpecialistClinicName}
+                  onChange={(e) => setEditSpecialistClinicName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editSpecialistClinicAddress">Adres Kliniki</Label>
+                <Input
+                  id="editSpecialistClinicAddress"
+                  data-testid="input-edit-specialist-clinic-address"
+                  value={editSpecialistClinicAddress}
+                  onChange={(e) => setEditSpecialistClinicAddress(e.target.value)}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setEditSpecialistDialogOpen(false)}
+                data-testid="button-cancel-edit-specialist"
+              >
+                Anuluj
+              </Button>
+              <Button
+                onClick={handleSaveSpecialist}
+                disabled={updateSpecialistMutation.isPending}
+                data-testid="button-save-edit-specialist"
+              >
+                {updateSpecialistMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Zapisywanie...
+                  </>
+                ) : (
+                  'Zapisz'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Child Dialog */}
+        <Dialog open={editChildDialogOpen} onOpenChange={setEditChildDialogOpen}>
+          <DialogContent className="sm:max-w-[500px]" data-testid="dialog-edit-child">
+            <DialogHeader>
+              <DialogTitle>Edytuj Dziecko</DialogTitle>
+              <DialogDescription>
+                Zaktualizuj dane pacjenta w systemie.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="editChildFirstName">Imię</Label>
+                <Input
+                  id="editChildFirstName"
+                  data-testid="input-edit-child-first-name"
+                  value={editChildFirstName}
+                  onChange={(e) => setEditChildFirstName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editChildLastName">Nazwisko</Label>
+                <Input
+                  id="editChildLastName"
+                  data-testid="input-edit-child-last-name"
+                  value={editChildLastName}
+                  onChange={(e) => setEditChildLastName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editChildDateOfBirth">Data Urodzenia</Label>
+                <Input
+                  id="editChildDateOfBirth"
+                  type="date"
+                  data-testid="input-edit-child-date-of-birth"
+                  value={editChildDateOfBirth}
+                  onChange={(e) => setEditChildDateOfBirth(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editChildDiagnosis">Diagnoza</Label>
+                <Input
+                  id="editChildDiagnosis"
+                  data-testid="input-edit-child-diagnosis"
+                  value={editChildDiagnosis}
+                  onChange={(e) => setEditChildDiagnosis(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editChildStage">Etap</Label>
+                <Select value={editChildStage} onValueChange={setEditChildStage}>
+                  <SelectTrigger id="editChildStage" data-testid="select-edit-child-stage">
+                    <SelectValue placeholder="Wybierz etap" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Initial">Początkowy</SelectItem>
+                    <SelectItem value="Assessment">Ocena</SelectItem>
+                    <SelectItem value="Treatment">Leczenie</SelectItem>
+                    <SelectItem value="Follow-up">Kontrola</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setEditChildDialogOpen(false)}
+                data-testid="button-cancel-edit-child"
+              >
+                Anuluj
+              </Button>
+              <Button
+                onClick={handleSaveChild}
+                disabled={updateChildMutation.isPending}
+                data-testid="button-save-edit-child"
+              >
+                {updateChildMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Zapisywanie...
+                  </>
+                ) : (
+                  'Zapisz'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Parent Dialog */}
+        <Dialog open={editParentDialogOpen} onOpenChange={setEditParentDialogOpen}>
+          <DialogContent className="sm:max-w-[500px]" data-testid="dialog-edit-parent">
+            <DialogHeader>
+              <DialogTitle>Edytuj Rodzica</DialogTitle>
+              <DialogDescription>
+                Zaktualizuj dane rodzica w systemie.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="editParentName">Imię i Nazwisko</Label>
+                <Input
+                  id="editParentName"
+                  data-testid="input-edit-parent-name"
+                  value={editParentName}
+                  onChange={(e) => setEditParentName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editParentEmail">Email</Label>
+                <Input
+                  id="editParentEmail"
+                  type="email"
+                  data-testid="input-edit-parent-email"
+                  value={editParentEmail}
+                  onChange={(e) => setEditParentEmail(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editParentPhone">Telefon</Label>
+                <Input
+                  id="editParentPhone"
+                  data-testid="input-edit-parent-phone"
+                  value={editParentPhone}
+                  onChange={(e) => setEditParentPhone(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="editParentCity">Miasto</Label>
+                <Input
+                  id="editParentCity"
+                  data-testid="input-edit-parent-city"
+                  value={editParentCity}
+                  onChange={(e) => setEditParentCity(e.target.value)}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="editParentPortalAccess"
+                  checked={editParentPortalAccess}
+                  onCheckedChange={(checked) => setEditParentPortalAccess(checked === true)}
+                  data-testid="checkbox-edit-parent-portal-access"
+                />
+                <Label htmlFor="editParentPortalAccess">Dostęp do Portalu</Label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setEditParentDialogOpen(false)}
+                data-testid="button-cancel-edit-parent"
+              >
+                Anuluj
+              </Button>
+              <Button
+                onClick={handleSaveParent}
+                disabled={updateParentMutation.isPending}
+                data-testid="button-save-edit-parent"
+              >
+                {updateParentMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Zapisywanie...
+                  </>
+                ) : (
+                  'Zapisz'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );
