@@ -709,12 +709,15 @@ export async function registerRoutes(
     }
   });
 
-  // Get all specialists
+  // Get all specialists with profile information
   app.get("/api/admin/specialists", requireRole("admin", "concierge"), async (req: Request, res: Response) => {
     try {
-      const specialists = await storage.getAllSpecialists();
-      const specialistsWithoutPasswords = specialists.map(({ password, ...user }) => user);
-      res.json({ data: specialistsWithoutPasswords });
+      const specialistsWithProfiles = await storage.getAllSpecialistsWithProfiles();
+      const data = specialistsWithProfiles.map(({ user, profile }) => ({
+        user: { ...user, password: undefined },
+        profile
+      }));
+      res.json({ data });
     } catch (error) {
       console.error("Get all specialists error:", error);
       res.status(500).json({ message: "Błąd podczas pobierania specjalistów" });

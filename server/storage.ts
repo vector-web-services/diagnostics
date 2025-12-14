@@ -23,6 +23,8 @@ import {
   type InsertPayment,
   type AppSetting,
   type InsertAppSetting,
+  type Specialist,
+  type InsertSpecialist,
   users,
   parents,
   children,
@@ -35,7 +37,8 @@ import {
   specialistAssignments,
   consultationAllowance,
   payments,
-  appSettings
+  appSettings,
+  specialists
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count, isNull, not } from "drizzle-orm";
@@ -52,6 +55,11 @@ export interface AdminStats {
 export interface ParentWithUser {
   parent: Parent;
   user: User;
+}
+
+export interface SpecialistWithProfile {
+  user: User;
+  profile: Specialist | null;
 }
 
 export interface IStorage {
@@ -107,6 +115,11 @@ export interface IStorage {
   createAssignment(assignment: InsertSpecialistAssignment): Promise<SpecialistAssignment>;
   updateAssignment(id: number, data: Partial<InsertSpecialistAssignment>): Promise<SpecialistAssignment | undefined>;
   deleteAssignment(id: number): Promise<boolean>;
+  
+  // Specialist profile methods
+  getSpecialistProfile(userId: number): Promise<Specialist | undefined>;
+  upsertSpecialistProfile(data: InsertSpecialist): Promise<Specialist>;
+  getAllSpecialistsWithProfiles(): Promise<SpecialistWithProfile[]>;
   
   // Admin methods
   getAllUsers(): Promise<User[]>;
@@ -312,6 +325,38 @@ export class DatabaseStorage implements IStorage {
   async deleteAssignment(id: number): Promise<boolean> {
     const result = await db.delete(specialistAssignments).where(eq(specialistAssignments.id, id));
     return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  // Specialist profile methods
+  async getSpecialistProfile(userId: number): Promise<Specialist | undefined> {
+    const [profile] = await db.select().from(specialists).where(eq(specialists.userId, userId));
+    return profile || undefined;
+  }
+
+  async upsertSpecialistProfile(data: InsertSpecialist): Promise<Specialist> {
+    const existing = await this.getSpecialistProfile(data.userId);
+    if (existing) {
+      const [updated] = await db.update(specialists)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(specialists.userId, data.userId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(specialists).values(data).returning();
+    return created;
+  }
+
+  async getAllSpecialistsWithProfiles(): Promise<SpecialistWithProfile[]> {
+    const rows = await db.select()
+      .from(users)
+      .leftJoin(specialists, eq(users.id, specialists.userId))
+      .where(eq(users.role, "specialist"))
+      .orderBy(desc(users.createdAt));
+    
+    return rows.map(row => ({
+      user: row.users,
+      profile: row.specialists || null
+    }));
   }
 
   // Admin methods

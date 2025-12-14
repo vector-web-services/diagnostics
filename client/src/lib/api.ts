@@ -177,7 +177,7 @@ export const api = {
     const response = await fetch(`${API_BASE}/admin/specialists`, {
       credentials: "include",
     });
-    return handleResponse<{ data: User[] }>(response);
+    return handleResponse<{ data: SpecialistWithProfile[] }>(response);
   },
 
   async getAdminDocuments() {
@@ -406,6 +406,20 @@ export interface AdminStats {
 export interface ParentWithUser {
   parent: Parent;
   user: User;
+}
+
+export interface SpecialistProfile {
+  id: number;
+  userId: number;
+  specialty?: string | null;
+  phone?: string | null;
+  clinicName?: string | null;
+  clinicAddress?: string | null;
+}
+
+export interface SpecialistWithProfile {
+  user: User;
+  profile: SpecialistProfile | null;
 }
 
 export interface SpecialistAssignment {

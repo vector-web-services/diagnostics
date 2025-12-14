@@ -304,6 +304,26 @@ export const insertConsultationAllowanceSchema = createInsertSchema(consultation
 export type InsertConsultationAllowance = z.infer<typeof insertConsultationAllowanceSchema>;
 export type ConsultationAllowance = typeof consultationAllowance.$inferSelect;
 
+// ==================== SPECIALISTS TABLE ====================
+export const specialists = pgTable("specialists", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique().references(() => users.id),
+  specialty: text("specialty"),
+  phone: text("phone"),
+  clinicName: text("clinic_name"),
+  clinicAddress: text("clinic_address"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSpecialistSchema = createInsertSchema(specialists).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSpecialist = z.infer<typeof insertSpecialistSchema>;
+export type Specialist = typeof specialists.$inferSelect;
+
 // ==================== PAYMENTS TABLE ====================
 export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),

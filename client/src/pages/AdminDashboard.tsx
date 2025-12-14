@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem } from '@/lib/api';
+import { api, type User, type Child, type Document, type AdminStats, type ParentWithUser, type SpecialistAssignment, type WooCategory, type LabTestCatalogItem, type SpecialistWithProfile } from '@/lib/api';
 import { 
   Users, 
   FileText, 
@@ -501,13 +501,21 @@ export default function AdminDashboard() {
                       <TableRow>
                         <TableHead>Imię i Nazwisko</TableHead>
                         <TableHead>Email</TableHead>
+                        <TableHead>Specjalność</TableHead>
+                        <TableHead>Telefon</TableHead>
+                        <TableHead>Klinika</TableHead>
+                        <TableHead>Adres</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {specialists.map((specialist: User) => (
-                        <TableRow key={specialist.id} data-testid={`row-specialist-${specialist.id}`}>
-                          <TableCell className="font-medium">{specialist.name}</TableCell>
-                          <TableCell>{specialist.email}</TableCell>
+                      {specialists.map((item: SpecialistWithProfile) => (
+                        <TableRow key={item.user.id} data-testid={`row-specialist-${item.user.id}`}>
+                          <TableCell className="font-medium">{item.user.name}</TableCell>
+                          <TableCell>{item.user.email}</TableCell>
+                          <TableCell>{item.profile?.specialty || '-'}</TableCell>
+                          <TableCell>{item.profile?.phone || '-'}</TableCell>
+                          <TableCell>{item.profile?.clinicName || '-'}</TableCell>
+                          <TableCell>{item.profile?.clinicAddress || '-'}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
